@@ -1,0 +1,90 @@
+import { NextRequest, NextResponse } from "next/server";
+import { addCommentForArticle, getCommentsForArticle } from "@/lib/comments-store";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const VALID_ID = /^[a-zA-Z0-9_-]{1,64}$/;
+const ALLOWED_STICKERS = new Set(["Tepat Sasaran", "Mendalam", "Inspiratif", "Perlu Data"]);
+
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  if (!VALID_ID.test(id)) {
+    return NextResponse.json({ error: "ID artikel tidak valid." }, { status: 400 });
+  }
+  const comments = getCommentsForArticle(id);
+  return NextResponse.json(
+    {
+      articleId: id,
+      total: comments.length,
+      comments,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
+export async function POST(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  if (!VALID_ID.test(id)) {
+    return NextResponse.json({ error: "ID artikel tidak valid." }, { status: 400 });
+  }
+  const contentLength = Number(req.headers.get("content-length") ?? "0");
+  if (contentLength > 8192) {
+    return NextResponse.json({ error: "Ukuran payload terlalu besar." }, { status: 413 });
+  }
+  const rateLimit = consumeRateLimit(`comments:${getClientIp(req)}`, {
+    limit: 5,
+    windowMs: 60_000,
+  });
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak komentar. Silakan coba lagi nanti." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+      }
+    );
+  }
+  try {
+    const body = (await req.json()) as {
+      authorName?: unknown;
+      comment?: unknown;
+      sticker?: unknown;
+    };
+    const text =
+      typeof body.comment === "string"
+        ? body.comment.replace(/[\u0000-\u001F\u007F]/g, " ").trim()
+        : "";
+    if (text.length < 2 || text.length > 1000) {
+      return NextResponse.json(
+        { error: "Komentar harus berisi 2 hingga 1000 karakter." },
+        { status: 400 }
+      );
+    }
+    const rawAuthor =
+      typeof body.authorName === "string"
+        ? body.authorName.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 60)
+        : "Pembaca Nginfoyuk";
+    const sticker =
+      typeof body.sticker === "string" && ALLOWED_STICKERS.has(body.sticker)
+        ? body.sticker
+        : undefined;
+
+    const created = addCommentForArticle({
+      articleId: id,
+      authorName: rawAuthor || "Pembaca Nginfoyuk",
+      body: text,
+      sticker,
+    });
+    return NextResponse.json({ comment: created }, { status: 201 });
+  } catch {
+    return NextResponse.json(
+      { error: "Format permintaan tidak valid." },
+      { status: 400 }
+    );
+  }
+}
