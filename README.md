@@ -24,9 +24,10 @@ npm start
 - Security header diterapkan lewat `next.config.ts`: CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, dan HSTS di produksi Vercel.
 - `poweredByHeader: false` untuk menyembunyikan versi framework.
 - Input API divalidasi dan dibatasi (ID artikel, panjang komentar, ukuran payload, whitelist sticker).
-- Endpoint komentar memiliki rate limit 5 request/menit per IP dan respons `Cache-Control: no-store`.
+- Endpoint komentar memiliki rate limit 5 request/menit per IP (memakai `x-real-ip` dari Vercel) dan respons `Cache-Control: no-store`.
 - Tidak ada `dangerouslySetInnerHTML`, evaluasi kode dinamis, atau akses filesystem dari request pengguna.
 - Dependensi produksi bersih dari kerentanan yang dilaporkan `npm audit`.
+- CI menjalankan audit, lint, dan build; Dependabot memeriksa pembaruan npm serta GitHub Actions setiap minggu.
 
 Catatan: komentar disimpan di memori proses. Pada deployment serverless Vercel, komentar baru bersifat sementara dan tidak persisten. Untuk produksi nyata, ganti `src/lib/comments-store.ts` dengan database.
 
