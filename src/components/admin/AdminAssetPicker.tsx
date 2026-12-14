@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, FolderOpen, ImagePlus, Loader2, X } from "lucide-react";
+import { Check, Film, FolderOpen, ImagePlus, Loader2, Trash2, Video, X } from "lucide-react";
 import { prepareAssetUploadFile } from "@/lib/client-image";
 import { BUILTIN_MEDIA_ASSETS } from "@/lib/cms-defaults";
 import { AdminMediaAssetMeta } from "@/types/cms";
@@ -10,14 +10,22 @@ interface AdminAssetPickerProps {
   label: string;
   value: string;
   onChange: (assetPath: string) => void;
+  mediaKind?: "image" | "video";
+  allowClear?: boolean;
   compact?: boolean;
   hint?: string;
 }
+
+const VIDEO_ACCEPT =
+  "video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.ogv,.ogg,.flv,.wmv,.3gp,.mpeg,.mpg,.ts,.mts,.m2ts";
+const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 
 export function AdminAssetPicker({
   label,
   value,
   onChange,
+  mediaKind = "image",
+  allowClear = false,
   compact = false,
   hint,
 }: AdminAssetPickerProps) {
@@ -59,7 +67,7 @@ export function AdminAssetPicker({
     setError("");
     setUploading(true);
     try {
-      const prepared = await prepareAssetUploadFile(file);
+      const prepared = await prepareAssetUploadFile(file, mediaKind);
       const fd = new FormData();
       fd.append("file", prepared);
       fd.append("name", file.name);
@@ -75,23 +83,35 @@ export function AdminAssetPicker({
       setUploadedAssets((prev) => [json.asset!, ...prev]);
       onChange(json.asset.url);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengunggah file gambar.");
+      setError(err instanceof Error ? err.message : "Gagal mengunggah file media.");
     } finally {
       setUploading(false);
     }
   };
 
-  const selectedBuiltin = BUILTIN_MEDIA_ASSETS.find((b) => b.path === value);
+  const isVideoMode = mediaKind === "video";
+  const selectedBuiltin = !isVideoMode
+    ? BUILTIN_MEDIA_ASSETS.find((b) => b.path === value)
+    : undefined;
   const selectedUploaded = uploadedAssets.find((u) => u.url === value);
   const displayName =
     selectedUploaded?.name ??
     selectedBuiltin?.label ??
-    (value.startsWith("/api/assets/") ? "Aset Unggahan Admin" : "Aset Media Terpilih");
+    (value
+      ? isVideoMode
+        ? "Video Unggahan Admin"
+        : value.startsWith("/api/assets/")
+          ? "Aset Unggahan Admin"
+          : "Aset Media Terpilih"
+      : isVideoMode
+        ? "Belum ada video terpasang"
+        : "Belum ada gambar");
 
   const q = search.trim().toLowerCase();
+  const kindFilteredUploads = uploadedAssets.filter((a) => a.kind === mediaKind);
   const filteredUploads = q
-    ? uploadedAssets.filter((a) => a.name.toLowerCase().includes(q))
-    : uploadedAssets;
+    ? kindFilteredUploads.filter((a) => a.name.toLowerCase().includes(q))
+    : kindFilteredUploads;
   const filteredBuiltin = q
     ? BUILTIN_MEDIA_ASSETS.filter(
         (b) =>
@@ -114,15 +134,26 @@ export function AdminAssetPicker({
           }`}
         >
           {value ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={value}
-              alt={displayName}
-              className="h-full w-full object-cover"
-            />
+            isVideoMode ? (
+              <video
+                src={value}
+                poster="/images/editorial/podcast-studio.jpg"
+                muted
+                playsInline
+                preload="metadata"
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={value} alt={displayName} className="h-full w-full object-cover" />
+            )
           ) : (
             <div className="flex h-full w-full items-center justify-center text-muted">
-              Kosong
+              {isVideoMode ? (
+                <Film className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                "Kosong"
+              )}
             </div>
           )}
         </div>
@@ -130,9 +161,13 @@ export function AdminAssetPicker({
         <div className="min-w-0 flex-1 space-y-1">
           <p className="truncate font-bold text-ink">{displayName}</p>
           <p className="text-xs text-muted">
-            {value.startsWith("/api/assets/")
-              ? "Tersimpan di Pustaka Aset Admin"
-              : "Aset Bawaan Redaksi Nginfoyuk"}
+            {value
+              ? value.startsWith("/api/assets/")
+                ? "Tersimpan di Pustaka Aset Admin"
+                : "Aset Bawaan Redaksi Nginfoyuk"
+              : isVideoMode
+                ? "Opsional: unggah video dalam format apa pun (MP4, WebM, MOV, MKV, AVI, dll)"
+                : "Pilih dari komputer atau pustaka aset"}
           </p>
         </div>
 
@@ -140,7 +175,7 @@ export function AdminAssetPicker({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept={isVideoMode ? VIDEO_ACCEPT : IMAGE_ACCEPT}
             onChange={handleFileChange}
             className="hidden"
           />
@@ -152,23 +187,44 @@ export function AdminAssetPicker({
           >
             {uploading ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : isVideoMode ? (
+              <Video className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
               <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span>{uploading ? "Mengunggah…" : "Unggah Gambar"}</span>
+            <span>
+              {uploading
+                ? "Mengunggah…"
+                : isVideoMode
+                  ? "Unggah Video"
+                  : "Unggah Gambar"}
+            </span>
           </button>
 
           <button
             type="button"
             onClick={() => {
+              setTab("uploads");
               setLoadingList(true);
               setLibraryOpen(true);
             }}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-ui border border-rule bg-paper px-3 py-1.5 text-xs font-bold text-ink hover:border-accent cursor-pointer"
           >
             <FolderOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-            <span>Pilih Aset</span>
+            <span>{isVideoMode ? "Pilih Video" : "Pilih Aset"}</span>
           </button>
+
+          {allowClear && value ? (
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              aria-label="Lepas aset terpasang"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-ui border border-rule bg-paper px-2.5 py-1.5 text-xs font-bold text-mark hover:border-mark cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Lepas</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -189,9 +245,13 @@ export function AdminAssetPicker({
           <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-ui border border-rule bg-paper text-ink">
             <div className="flex items-center justify-between border-b border-rule px-5 py-3.5">
               <div>
-                <h3 className="text-sm font-bold text-ink">Pustaka Aset Media Nginfoyuk</h3>
+                <h3 className="text-sm font-bold text-ink">
+                  {isVideoMode ? "Pustaka Video Admin Nginfoyuk" : "Pustaka Aset Media Nginfoyuk"}
+                </h3>
                 <p className="text-xs text-muted">
-                  Pilih aset unggahan admin sendiri atau koleksi gambar redaksi tanpa tautan URL.
+                  {isVideoMode
+                    ? "Pilih video unggahan admin dalam format apa pun tanpa tautan URL."
+                    : "Pilih aset unggahan admin sendiri atau koleksi gambar redaksi tanpa tautan URL."}
                 </p>
               </div>
               <button
@@ -215,19 +275,23 @@ export function AdminAssetPicker({
                       : "border border-rule bg-paper text-ink"
                   }`}
                 >
-                  Unggahan Admin ({uploadedAssets.length})
+                  {isVideoMode
+                    ? `Video Admin (${kindFilteredUploads.length})`
+                    : `Unggahan Admin (${kindFilteredUploads.length})`}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("builtin")}
-                  className={`min-h-[36px] rounded-ui px-3 text-xs font-bold cursor-pointer ${
-                    tab === "builtin"
-                      ? "bg-field text-field-ink"
-                      : "border border-rule bg-paper text-ink"
-                  }`}
-                >
-                  Koleksi Redaksi ({BUILTIN_MEDIA_ASSETS.length})
-                </button>
+                {!isVideoMode ? (
+                  <button
+                    type="button"
+                    onClick={() => setTab("builtin")}
+                    className={`min-h-[36px] rounded-ui px-3 text-xs font-bold cursor-pointer ${
+                      tab === "builtin"
+                        ? "bg-field text-field-ink"
+                        : "border border-rule bg-paper text-ink"
+                    }`}
+                  >
+                    Koleksi Redaksi ({BUILTIN_MEDIA_ASSETS.length})
+                  </button>
+                ) : null}
               </div>
 
               <div className="flex items-center gap-2">
@@ -244,28 +308,38 @@ export function AdminAssetPicker({
                   onClick={() => fileInputRef.current?.click()}
                   className="inline-flex min-h-[36px] items-center gap-1 rounded-ui bg-accent px-3 text-xs font-bold text-accent-ink cursor-pointer"
                 >
-                  <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Unggah Baru</span>
+                  {isVideoMode ? (
+                    <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{isVideoMode ? "Unggah Video" : "Unggah Baru"}</span>
                 </button>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-5">
-              {tab === "uploads" ? (
+              {tab === "uploads" || isVideoMode ? (
                 loadingList ? (
                   <p className="py-8 text-center text-xs text-muted">Memuat unggahan admin…</p>
                 ) : filteredUploads.length === 0 ? (
                   <div className="rounded-ui border border-dashed border-rule p-8 text-center space-y-3">
                     <p className="text-xs text-ink-2">
-                      Belum ada aset gambar yang diunggah dari perangkat admin.
+                      {isVideoMode
+                        ? "Belum ada file video yang diunggah dari perangkat admin."
+                        : "Belum ada aset gambar yang diunggah dari perangkat admin."}
                     </p>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       className="inline-flex min-h-[40px] items-center gap-1.5 rounded-ui bg-accent px-4 text-xs font-bold text-accent-ink cursor-pointer"
                     >
-                      <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                      <span>Unggah Gambar Pertama</span>
+                      {isVideoMode ? (
+                        <Video className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                      )}
+                      <span>{isVideoMode ? "Unggah Video Pertama" : "Unggah Gambar Pertama"}</span>
                     </button>
                   </div>
                 ) : (
@@ -287,12 +361,23 @@ export function AdminAssetPicker({
                           }`}
                         >
                           <div className="relative aspect-[16/10] w-full bg-paper-2">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={asset.url}
-                              alt={asset.name}
-                              className="h-full w-full object-cover"
-                            />
+                            {asset.kind === "video" ? (
+                              <video
+                                src={asset.url}
+                                poster="/images/editorial/podcast-studio.jpg"
+                                muted
+                                playsInline
+                                preload="metadata"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={asset.url}
+                                alt={asset.name}
+                                className="h-full w-full object-cover"
+                              />
+                            )}
                             {active ? (
                               <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink">
                                 <Check className="h-3 w-3" aria-hidden="true" />
@@ -302,7 +387,7 @@ export function AdminAssetPicker({
                           <div className="p-2">
                             <p className="truncate text-xs font-bold text-ink">{asset.name}</p>
                             <p className="num text-xs text-muted">
-                              {Math.max(1, Math.round(asset.sizeBytes / 1024))} KB
+                              {asset.mimeType} · {Math.max(1, Math.round(asset.sizeBytes / 1024))} KB
                             </p>
                           </div>
                         </button>

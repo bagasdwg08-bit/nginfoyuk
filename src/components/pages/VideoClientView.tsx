@@ -41,26 +41,40 @@ export function VideoClientView({
         <div className="lg:col-span-8">
           <div className="overflow-hidden rounded-ui border border-rule bg-masthead text-masthead-ink">
             <div className="hero-scrim-frame relative aspect-video w-full overflow-hidden">
-              <EditorialImage src={current.coverImage} alt={current.title} priority />
-              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-4 text-center">
-                <button
-                  type="button"
-                  onClick={() => setIsPlaying((p) => !p)}
-                  aria-label={isPlaying ? "Jeda tayangan" : "Putar tayangan"}
-                  className="flex h-16 w-16 items-center justify-center rounded-full bg-video text-video-ink transition-transform motion-reduce:transition-none active:scale-95 cursor-pointer"
-                >
-                  {isPlaying ? (
-                    <Pause className="h-7 w-7" aria-hidden="true" />
-                  ) : (
-                    <Play className="h-7 w-7 fill-current ml-1" aria-hidden="true" />
-                  )}
-                </button>
-                <span className="num mt-3 rounded-ui bg-masthead px-3 py-1 text-xs font-bold text-masthead-ink">
-                  {isPlaying
-                    ? `Sedang diputar (${current.duration}), simulasi player`
-                    : `Putar program: ${current.programName ?? current.category} (${current.duration})`}
-                </span>
-              </div>
+              {current.videoUrl ? (
+                <video
+                  key={current.id}
+                  src={current.videoUrl}
+                  poster={current.coverImage}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="h-full w-full bg-masthead object-contain"
+                />
+              ) : (
+                <>
+                  <EditorialImage src={current.coverImage} alt={current.title} priority />
+                  <div className="absolute inset-0 z-10 flex flex-col items-center justify-center p-4 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setIsPlaying((p) => !p)}
+                      aria-label={isPlaying ? "Jeda tayangan" : "Putar tayangan"}
+                      className="flex h-16 w-16 items-center justify-center rounded-full bg-video text-video-ink transition-transform motion-reduce:transition-none active:scale-95 cursor-pointer"
+                    >
+                      {isPlaying ? (
+                        <Pause className="h-7 w-7" aria-hidden="true" />
+                      ) : (
+                        <Play className="h-7 w-7 fill-current ml-1" aria-hidden="true" />
+                      )}
+                    </button>
+                    <span className="num mt-3 rounded-ui bg-masthead px-3 py-1 text-xs font-bold text-masthead-ink">
+                      {isPlaying
+                        ? `Sedang diputar (${current.duration}), simulasi player`
+                        : `Putar program: ${current.programName ?? current.category} (${current.duration})`}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="p-4">

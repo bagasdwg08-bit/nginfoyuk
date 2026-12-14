@@ -63,6 +63,7 @@ export interface Article {
   coverImage: string;
   coverCaption: string;
   coverCredit: string;
+  videoUrl?: string;
   photos?: ArticlePhoto[];
   author: AuthorProfile;
   editorName: string;
@@ -165,6 +166,7 @@ export interface ShortClipItem {
   duration: string;
   viewsLabel: string;
   coverImage: string;
+  videoUrl?: string;
   description: string;
   relatedArticleUrl: string;
 }
@@ -177,6 +179,7 @@ export interface VideoItem {
   publishedLabel: string;
   viewsLabel: string;
   coverImage: string;
+  videoUrl?: string;
   summary: string;
   programName?: string;
 }
@@ -188,6 +191,7 @@ export interface PodcastEpisode {
   duration: string;
   publishedLabel: string;
   coverImage: string;
+  videoUrl?: string;
   summary: string;
 }
 
@@ -207,6 +211,7 @@ export interface GalleryAlbum {
   photographer: string;
   publishedLabel: string;
   coverImage: string;
+  videoUrl?: string;
   description: string;
   photos: ArticlePhoto[];
 }

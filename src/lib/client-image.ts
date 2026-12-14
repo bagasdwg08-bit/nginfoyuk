@@ -1,10 +1,59 @@
-export async function prepareAssetUploadFile(file: File): Promise<File> {
-  const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-  if (!allowed.includes(file.type)) {
-    throw new Error("Format tidak didukung. Pilih gambar JPG, PNG, WebP, atau GIF.");
+const VIDEO_EXTENSIONS = new Set([
+  "mp4",
+  "m4v",
+  "mov",
+  "webm",
+  "mkv",
+  "avi",
+  "ogv",
+  "ogg",
+  "flv",
+  "wmv",
+  "asf",
+  "3gp",
+  "3g2",
+  "mpeg",
+  "mpg",
+  "ts",
+  "mts",
+  "m2ts",
+  "vob",
+  "mxf",
+]);
+
+export function isVideoFile(file: File): boolean {
+  if (file.type.startsWith("video/")) return true;
+  const ext = (file.name.split(".").pop() ?? "").toLowerCase();
+  return VIDEO_EXTENSIONS.has(ext);
+}
+
+export async function prepareAssetUploadFile(
+  file: File,
+  expectedKind: "image" | "video" | "any" = "any"
+): Promise<File> {
+  const isVid = isVideoFile(file);
+
+  if (expectedKind === "video" && !isVid) {
+    throw new Error("Pilih file video dalam format apa pun (MP4, WebM, MOV, MKV, AVI, dll).");
   }
 
-  // Keep GIFs and already small files untouched
+  if (isVid) {
+    if (expectedKind === "image") {
+      throw new Error("Slot ini hanya menerima file gambar (JPG, PNG, WebP, GIF).");
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error("Ukuran video maksimal 25 MB.");
+    }
+    return file;
+  }
+
+  const allowedImages = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  if (!allowedImages.includes(file.type)) {
+    throw new Error(
+      "Format file tidak didukung. Gunakan gambar (JPG, PNG, WebP, GIF) atau video (MP4, WebM, MOV, MKV, AVI, dll)."
+    );
+  }
+
   if (file.type === "image/gif" || file.size <= 450 * 1024) {
     if (file.size > 2 * 1024 * 1024) {
       throw new Error("Ukuran GIF maksimal 2 MB.");

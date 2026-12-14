@@ -70,8 +70,9 @@ export interface TrendingTagItem {
 
 export interface AdminMediaAsset {
   id: string;
+  kind: "image" | "video";
   name: string;
-  mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  mimeType: string;
   sizeBytes: number;
   dataBase64: string;
   url: string;

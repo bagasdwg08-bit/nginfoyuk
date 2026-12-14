@@ -96,7 +96,12 @@ function loadPersistedSnapshot(): CmsSnapshot {
           ...parsed,
           siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
           adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
-          mediaAssets: Array.isArray(parsed.mediaAssets) ? parsed.mediaAssets : [],
+          mediaAssets: Array.isArray(parsed.mediaAssets)
+            ? parsed.mediaAssets.map((a) => ({
+                ...a,
+                kind: a.kind ?? (a.mimeType?.startsWith("video/") ? "video" : "image"),
+              }))
+            : [],
         };
       }
     } catch {
@@ -244,6 +249,12 @@ export function upsertArticleInStore(input: Partial<Article> & { title: string }
         : existing?.coverImage ?? "/images/editorial/nasional-transit.jpg",
     coverCaption: cleanText(input.coverCaption, 240, existing?.coverCaption ?? title),
     coverCredit: cleanText(input.coverCredit, 120, existing?.coverCredit ?? "Nginfoyuk / Redaksi"),
+    videoUrl:
+      input.videoUrl === ""
+        ? undefined
+        : input.videoUrl && isSafeAppUrl(input.videoUrl)
+          ? input.videoUrl.trim()
+          : existing?.videoUrl,
     photos: input.photos ?? existing?.photos,
     author: input.author ?? existing?.author ?? {
       id: "auth-redaksi",
@@ -426,28 +437,38 @@ export function resetCmsToDefaults(): CmsSnapshot {
   return fresh;
 }
 
-export function detectImageMimeFromBuffer(
-  buf: Buffer
-): AdminMediaAsset["mimeType"] | null {
+const VIDEO_EXT_MIME: Record<string, string> = {
+  mp4: "video/mp4",
+  m4v: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  mkv: "video/x-matroska",
+  avi: "video/x-msvideo",
+  ogv: "video/ogg",
+  ogg: "video/ogg",
+  flv: "video/x-flv",
+  wmv: "video/x-ms-wmv",
+  asf: "video/x-ms-asf",
+  "3gp": "video/3gpp",
+  "3g2": "video/3gpp2",
+  mpeg: "video/mpeg",
+  mpg: "video/mpeg",
+  ts: "video/mp2t",
+  mts: "video/mp2t",
+  m2ts: "video/mp2t",
+  vob: "video/dvd",
+  mxf: "application/mxf",
+};
+
+export function detectImageMimeFromBuffer(buf: Buffer): string | null {
   if (buf.length < 12) return null;
-  // JPEG: FF D8 FF
-  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
-    return "image/jpeg";
-  }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    buf[0] === 0x89 &&
-    buf[1] === 0x50 &&
-    buf[2] === 0x4e &&
-    buf[3] === 0x47
-  ) {
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
     return "image/png";
   }
-  // GIF: GIF87a / GIF89a
   if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
     return "image/gif";
   }
-  // WEBP: RIFF....WEBP
   if (
     buf.subarray(0, 4).toString("ascii") === "RIFF" &&
     buf.subarray(8, 12).toString("ascii") === "WEBP"
@@ -457,10 +478,87 @@ export function detectImageMimeFromBuffer(
   return null;
 }
 
+export function detectMediaKindAndMime(input: {
+  buffer: Buffer;
+  fileName?: string;
+  clientMime?: string;
+}): { kind: "image" | "video"; mimeType: string } | null {
+  const imgMime = detectImageMimeFromBuffer(input.buffer);
+  if (imgMime) return { kind: "image", mimeType: imgMime };
+
+  const ext = (input.fileName?.split(".").pop() ?? "").toLowerCase();
+  const safeClientMime =
+    input.clientMime &&
+    input.clientMime.startsWith("video/") &&
+    !input.clientMime.includes("html") &&
+    !input.clientMime.includes("svg")
+      ? input.clientMime.split(";")[0].trim()
+      : null;
+
+  if (input.buffer.length >= 12) {
+    // ISO BMFF (MP4 / MOV / M4V / 3GP) -> bytes 4..8 == 'ftyp'
+    if (input.buffer.subarray(4, 8).toString("ascii") === "ftyp") {
+      const mime =
+        ext === "mov"
+          ? "video/quicktime"
+          : ext === "3gp"
+            ? "video/3gpp"
+            : safeClientMime ?? "video/mp4";
+      return { kind: "video", mimeType: mime };
+    }
+    // EBML (WebM / Matroska MKV) -> 1A 45 DF A3
+    if (
+      input.buffer[0] === 0x1a &&
+      input.buffer[1] === 0x45 &&
+      input.buffer[2] === 0xdf &&
+      input.buffer[3] === 0xa3
+    ) {
+      return {
+        kind: "video",
+        mimeType: ext === "mkv" ? "video/x-matroska" : safeClientMime ?? "video/webm",
+      };
+    }
+    // AVI -> RIFF....AVI
+    if (
+      input.buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+      input.buffer.subarray(8, 11).toString("ascii") === "AVI"
+    ) {
+      return { kind: "video", mimeType: "video/x-msvideo" };
+    }
+    // Ogg -> OggS
+    if (input.buffer.subarray(0, 4).toString("ascii") === "OggS") {
+      return { kind: "video", mimeType: "video/ogg" };
+    }
+    // FLV -> FLV
+    if (input.buffer.subarray(0, 3).toString("ascii") === "FLV") {
+      return { kind: "video", mimeType: "video/x-flv" };
+    }
+    // ASF / WMV -> 30 26 B2 75
+    if (
+      input.buffer[0] === 0x30 &&
+      input.buffer[1] === 0x26 &&
+      input.buffer[2] === 0xb2 &&
+      input.buffer[3] === 0x75
+    ) {
+      return { kind: "video", mimeType: "video/x-ms-wmv" };
+    }
+  }
+
+  // Fallback for any other video format identified by video/* MIME or video extension
+  if (safeClientMime) {
+    return { kind: "video", mimeType: safeClientMime };
+  }
+  if (ext && VIDEO_EXT_MIME[ext]) {
+    return { kind: "video", mimeType: VIDEO_EXT_MIME[ext] };
+  }
+  return null;
+}
+
 export function listAdminAssetMetas(): AdminMediaAssetMeta[] {
   const store = getCmsSnapshot();
   return store.mediaAssets.map((a) => ({
     id: a.id,
+    kind: a.kind ?? (a.mimeType?.startsWith("video/") ? "video" : "image"),
     name: a.name,
     mimeType: a.mimeType,
     sizeBytes: a.sizeBytes,
@@ -477,14 +575,31 @@ export function getAdminAssetById(id: string): AdminMediaAsset | null {
 
 export function saveAdminAssetFromBuffer(input: {
   name: string;
+  fileName?: string;
+  clientMime?: string;
   buffer: Buffer;
 }): AdminMediaAssetMeta | { error: string } {
-  if (input.buffer.length === 0 || input.buffer.length > 2 * 1024 * 1024) {
-    return { error: "Ukuran gambar harus antara 1 byte hingga 2 MB." };
+  const detected = detectMediaKindAndMime({
+    buffer: input.buffer,
+    fileName: input.fileName,
+    clientMime: input.clientMime,
+  });
+
+  if (!detected) {
+    return {
+      error:
+        "Format file tidak dikenali. Gunakan gambar (JPG, PNG, WebP, GIF) atau format video (MP4, WebM, MOV, MKV, AVI, OGV, FLV, WMV, 3GP, dll).",
+    };
   }
-  const detectedMime = detectImageMimeFromBuffer(input.buffer);
-  if (!detectedMime) {
-    return { error: "Format file tidak didukung. Gunakan JPG, PNG, WebP, atau GIF." };
+
+  const maxBytes = detected.kind === "video" ? 25 * 1024 * 1024 : 2 * 1024 * 1024;
+  if (input.buffer.length === 0 || input.buffer.length > maxBytes) {
+    return {
+      error:
+        detected.kind === "video"
+          ? "Ukuran video maksimal 25 MB (atau ~4 MB di Vercel serverless)."
+          : "Ukuran gambar maksimal 2 MB.",
+    };
   }
 
   const store = getCmsSnapshot();
@@ -492,12 +607,13 @@ export function saveAdminAssetFromBuffer(input: {
   const cleanName = cleanText(
     input.name.replace(/\.[^.]+$/, ""),
     60,
-    "Aset Media Admin"
+    detected.kind === "video" ? "Video Admin" : "Aset Media Admin"
   );
   const asset: AdminMediaAsset = {
     id,
+    kind: detected.kind,
     name: cleanName,
-    mimeType: detectedMime,
+    mimeType: detected.mimeType,
     sizeBytes: input.buffer.length,
     dataBase64: input.buffer.toString("base64"),
     url: `/api/assets/${id}`,
@@ -509,6 +625,7 @@ export function saveAdminAssetFromBuffer(input: {
 
   return {
     id: asset.id,
+    kind: asset.kind,
     name: asset.name,
     mimeType: asset.mimeType,
     sizeBytes: asset.sizeBytes,

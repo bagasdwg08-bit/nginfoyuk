@@ -298,6 +298,15 @@ export function AdminArticlesClient() {
             onChange={(v) => setDraft({ ...draft, coverImage: v })}
           />
 
+          <AdminAssetPicker
+            mediaKind="video"
+            allowClear
+            compact
+            label="Video Pendukung Berita (Opsional — Semua Format Video)"
+            value={draft.videoUrl ?? ""}
+            onChange={(v) => setDraft({ ...draft, videoUrl: v })}
+          />
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <AdminInputField
               label="Nama Penulis"

@@ -52,7 +52,7 @@ export function AdminAssetsClient() {
     setUploading(true);
     setNotice(null);
     try {
-      const prepared = await prepareAssetUploadFile(file);
+      const prepared = await prepareAssetUploadFile(file, "any");
       const fd = new FormData();
       fd.append("file", prepared);
       fd.append("name", assetName.trim() || file.name);
@@ -106,7 +106,7 @@ export function AdminAssetsClient() {
         <div>
           <h1 className="text-xl font-bold text-ink">Pustaka Aset Media Admin</h1>
           <p className="mt-1 text-xs text-ink-2">
-            Unggah foto, poster, atau logo langsung dari perangkat Anda (JPG, PNG, WebP, GIF maks. 2 MB) tanpa tautan URL eksternal.
+            Unggah foto (maks. 2 MB) atau video dalam format apa pun (MP4, WebM, MOV, MKV, AVI, OGV, FLV, WMV, 3GP, dll) langsung dari perangkat Anda tanpa tautan URL.
           </p>
         </div>
 
@@ -121,7 +121,7 @@ export function AdminAssetsClient() {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/png,image/jpeg,image/webp,image/gif,video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.ogv,.flv,.wmv,.3gp,.mpeg,.mpg,.ts,.mts,.m2ts"
             onChange={handleUpload}
             className="hidden"
           />
@@ -158,13 +158,27 @@ export function AdminAssetsClient() {
                 key={asset.id}
                 className="overflow-hidden rounded-ui border border-rule bg-paper flex flex-col justify-between"
               >
-                <div className="aspect-[16/10] w-full bg-paper-2 overflow-hidden">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={asset.url}
-                    alt={asset.name}
-                    className="h-full w-full object-cover"
-                  />
+                <div className="relative aspect-[16/10] w-full bg-paper-2 overflow-hidden">
+                  {asset.kind === "video" ? (
+                    <video
+                      src={asset.url}
+                      poster="/images/editorial/podcast-studio.jpg"
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={asset.url}
+                      alt={asset.name}
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                  <span className="absolute left-2 top-2 rounded-ui bg-masthead px-2 py-0.5 text-xs font-bold text-masthead-ink">
+                    {asset.kind === "video" ? "VIDEO" : "GAMBAR"}
+                  </span>
                 </div>
                 <div className="p-3 space-y-2">
                   <div>

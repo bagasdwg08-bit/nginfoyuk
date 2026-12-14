@@ -258,6 +258,22 @@ export function ArticleDetailClient({
         </figcaption>
       </figure>
 
+      {article.videoUrl ? (
+        <section
+          aria-label="Video Liputan Berita"
+          className="mt-4 overflow-hidden rounded-ui border border-rule bg-masthead"
+        >
+          <video
+            src={article.videoUrl}
+            poster={photos[0].src}
+            controls
+            playsInline
+            preload="metadata"
+            className="aspect-video w-full bg-masthead object-contain"
+          />
+        </section>
+      ) : null}
+
       <div className="warta-article-grid mt-6">
         <aside className="hidden md:block">
           <div className="sticky top-[130px] flex flex-col items-stretch gap-2">

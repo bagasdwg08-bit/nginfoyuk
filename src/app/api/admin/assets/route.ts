@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
 
     if (!(file instanceof File)) {
       return NextResponse.json(
-        { error: "Pilih file gambar dari perangkat Anda." },
+        { error: "Pilih file gambar atau video dari perangkat Anda." },
         { status: 400 }
       );
     }
@@ -39,7 +39,12 @@ export async function POST(req: NextRequest) {
         ? customName.trim()
         : file.name || "Aset Media";
 
-    const result = saveAdminAssetFromBuffer({ name, buffer });
+    const result = saveAdminAssetFromBuffer({
+      name,
+      fileName: file.name,
+      clientMime: file.type,
+      buffer,
+    });
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
@@ -48,7 +53,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ asset: result }, { status: 201 });
   } catch {
     return NextResponse.json(
-      { error: "Gagal memproses unggahan aset gambar." },
+      { error: "Gagal memproses unggahan aset media." },
       { status: 400 }
     );
   }

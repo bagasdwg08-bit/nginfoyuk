@@ -192,7 +192,7 @@ export function AdminMediaClient() {
                     setData({ ...data, videos: next });
                   }}
                 />
-                <div className="md:col-span-2">
+                <div className="md:col-span-3 grid grid-cols-1 gap-3 md:grid-cols-2">
                   <AdminAssetPicker
                     compact
                     label="Sampul Video"
@@ -200,6 +200,18 @@ export function AdminMediaClient() {
                     onChange={(val) => {
                       const next = [...data.videos];
                       next[idx] = { ...v, coverImage: val };
+                      setData({ ...data, videos: next });
+                    }}
+                  />
+                  <AdminAssetPicker
+                    compact
+                    mediaKind="video"
+                    allowClear
+                    label="File Video (Semua Format)"
+                    value={v.videoUrl ?? ""}
+                    onChange={(val) => {
+                      const next = [...data.videos];
+                      next[idx] = { ...v, videoUrl: val || undefined };
                       setData({ ...data, videos: next });
                     }}
                   />
@@ -264,16 +276,30 @@ export function AdminMediaClient() {
                   Hapus Klip
                 </button>
               </div>
-              <AdminAssetPicker
-                compact
-                label="Sampul Klip"
-                value={clip.coverImage}
-                onChange={(val) => {
-                  const next = [...data.shortClips];
-                  next[idx] = { ...clip, coverImage: val };
-                  setData({ ...data, shortClips: next });
-                }}
-              />
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <AdminAssetPicker
+                  compact
+                  label="Sampul Klip"
+                  value={clip.coverImage}
+                  onChange={(val) => {
+                    const next = [...data.shortClips];
+                    next[idx] = { ...clip, coverImage: val };
+                    setData({ ...data, shortClips: next });
+                  }}
+                />
+                <AdminAssetPicker
+                  compact
+                  mediaKind="video"
+                  allowClear
+                  label="File Video Klip (Semua Format)"
+                  value={clip.videoUrl ?? ""}
+                  onChange={(val) => {
+                    const next = [...data.shortClips];
+                    next[idx] = { ...clip, videoUrl: val || undefined };
+                    setData({ ...data, shortClips: next });
+                  }}
+                />
+              </div>
             </div>
           ))}
         </div>

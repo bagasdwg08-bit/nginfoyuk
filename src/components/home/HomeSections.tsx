@@ -183,16 +183,30 @@ export function KlipTrendingSlider({ clips }: { clips: ShortClipItem[] }) {
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
-            <div className="relative aspect-[9/12] w-full overflow-hidden">
-              <EditorialImage src={activeClip.coverImage} alt={activeClip.title} />
-              <div className="absolute inset-0 flex flex-col items-center justify-center bg-scrim-mid p-6 text-center">
-                <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-video text-video-ink">
-                  <Play className="h-6 w-6 fill-current ml-0.5" aria-hidden="true" />
-                </span>
-                <span className="num rounded-ui bg-masthead px-3 py-1 text-xs font-bold text-masthead-ink">
-                  Simulasi pemutar klip, {activeClip.duration}
-                </span>
-              </div>
+            <div className="relative aspect-[9/12] w-full overflow-hidden bg-masthead">
+              {activeClip.videoUrl ? (
+                <video
+                  key={activeClip.id}
+                  src={activeClip.videoUrl}
+                  poster={activeClip.coverImage}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  className="h-full w-full bg-masthead object-contain"
+                />
+              ) : (
+                <>
+                  <EditorialImage src={activeClip.coverImage} alt={activeClip.title} />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-scrim-mid p-6 text-center">
+                    <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-video text-video-ink">
+                      <Play className="h-6 w-6 fill-current ml-0.5" aria-hidden="true" />
+                    </span>
+                    <span className="num rounded-ui bg-masthead px-3 py-1 text-xs font-bold text-masthead-ink">
+                      Simulasi pemutar klip, {activeClip.duration}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
             <div className="p-4 space-y-2">
               <h3 className="text-base font-bold leading-snug text-masthead-ink">
