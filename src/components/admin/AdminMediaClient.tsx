@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Loader2, Plus, Save, Trash2, Video } from "lucide-react";
 import { AdminInputField, AdminNotice } from "@/components/admin/AdminUiHelpers";
 import { AdminAssetPicker } from "@/components/admin/AdminAssetPicker";
 import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
+import { prepareAssetUploadFile } from "@/lib/client-image";
 import {
   EventItem,
   GalleryAlbum,
@@ -28,12 +29,105 @@ interface MediaPayload {
 type MediaTab = "videos" | "shortClips" | "podcasts" | "komik" | "galleries" | "events" | "products";
 
 export function AdminMediaClient() {
+  const quickVideoInputRef = useRef<HTMLInputElement>(null);
+  const quickClipInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<MediaTab>("videos");
   const [data, setData] = useState<MediaPayload | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
+
+  const handleQuickVideoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "videos" | "shortClips"
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !data) return;
+
+    setUploadingVideo(true);
+    setNotice(null);
+    try {
+      const prepared = await prepareAssetUploadFile(file, "video");
+      const fd = new FormData();
+      fd.append("file", prepared);
+      fd.append("name", file.name);
+
+      const uploadRes = await fetch("/api/admin/assets", { method: "POST", body: fd });
+      const uploadJson = (await uploadRes.json()) as {
+        asset?: { url: string; name: string };
+        error?: string;
+      };
+      if (!uploadRes.ok || !uploadJson.asset) {
+        throw new Error(uploadJson.error ?? "Gagal mengunggah video.");
+      }
+
+      const cleanTitle = uploadJson.asset.name || "Video Baru Nginfoyuk";
+      const nextPayload: MediaPayload =
+        target === "videos"
+          ? {
+              ...data,
+              videos: [
+                {
+                  id: `vid-${Date.now()}`,
+                  title: cleanTitle,
+                  category: "Nasional",
+                  duration: "02:30",
+                  publishedLabel: "Baru saja",
+                  viewsLabel: "Baru tayang",
+                  coverImage: "/images/editorial/nasional-transit.jpg",
+                  videoUrl: uploadJson.asset.url,
+                  summary: `Tayangan video ${cleanTitle} yang diunggah dari konsol admin.`,
+                  programName: "Nginfoyuk TV",
+                },
+                ...data.videos,
+              ],
+            }
+          : {
+              ...data,
+              shortClips: [
+                {
+                  id: `clip-${Date.now()}`,
+                  title: cleanTitle,
+                  channelName: "Nginfoyuk",
+                  duration: "00:45",
+                  viewsLabel: "Baru tayang",
+                  coverImage: "/images/editorial/clip-vertical-1.jpg",
+                  videoUrl: uploadJson.asset.url,
+                  description: `Klip video ${cleanTitle} unggahan admin Nginfoyuk.`,
+                  relatedArticleUrl: "/video",
+                },
+                ...data.shortClips,
+              ],
+            };
+
+      const saveRes = await fetch("/api/admin/media", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextPayload),
+      });
+      if (!saveRes.ok) {
+        throw new Error("Video terunggah, tetapi gagal menyimpan ke daftar tayang.");
+      }
+      const saved = (await saveRes.json()) as MediaPayload;
+      setData(saved);
+      setNotice({
+        type: "success",
+        text: `Video "${cleanTitle}" berhasil diunggah dan langsung ditambahkan ke ${
+          target === "videos" ? "Video TV" : "Klip Pendek"
+        }.`,
+      });
+    } catch (err) {
+      setNotice({
+        type: "error",
+        text: err instanceof Error ? err.message : "Gagal mengunggah video.",
+      });
+    } finally {
+      setUploadingVideo(false);
+    }
+  };
 
   useEffect(() => {
     fetch("/api/admin/media", { cache: "no-store" })
@@ -127,32 +221,64 @@ export function AdminMediaClient() {
 
       {tab === "videos" ? (
         <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() =>
-              setData({
-                ...data,
-                videos: [
-                  {
-                    id: `vid-${Date.now()}`,
-                    title: "Liputan Video Baru Nginfoyuk TV",
-                    category: "Nasional",
-                    duration: "04:15",
-                    publishedLabel: "Baru saja",
-                    viewsLabel: "1,2 rb ditonton",
-                    coverImage: "/images/editorial/nasional-transit.jpg",
-                    summary: "Laporan lapangan eksklusif tim Nginfoyuk TV.",
-                    programName: "Nginfoyuk Malam",
-                  },
-                  ...data.videos,
-                ],
-              })
-            }
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-ui border border-rule bg-paper px-3 text-xs font-bold text-accent cursor-pointer"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Tambah Video</span>
-          </button>
+          <div className="flex flex-col gap-3 rounded-ui border border-dashed border-accent bg-paper p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-ink">
+                Unggah Video Baru (Format MP4, MOV, WebM, MKV, dll)
+              </p>
+              <p className="text-xs text-ink-2">
+                Pilih file video `.mp4` atau `.mov` langsung dari komputer Anda untuk otomatis dibuatkan item Video TV baru.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <input
+                ref={quickVideoInputRef}
+                type="file"
+                accept=".mp4,.mov,video/mp4,video/quicktime,video/*,.m4v,.webm,.mkv,.avi,.ogv,.flv,.wmv,.3gp"
+                onChange={(e) => handleQuickVideoUpload(e, "videos")}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadingVideo}
+                onClick={() => quickVideoInputRef.current?.click()}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-ui bg-accent px-4 py-2 text-xs font-bold text-accent-ink hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              >
+                {uploadingVideo ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Video className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{uploadingVideo ? "Mengunggah Video…" : "Unggah Video MP4 / MOV"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setData({
+                    ...data,
+                    videos: [
+                      {
+                        id: `vid-${Date.now()}`,
+                        title: "Liputan Video Baru Nginfoyuk TV",
+                        category: "Nasional",
+                        duration: "04:15",
+                        publishedLabel: "Baru saja",
+                        viewsLabel: "1,2 rb ditonton",
+                        coverImage: "/images/editorial/nasional-transit.jpg",
+                        summary: "Laporan lapangan eksklusif tim Nginfoyuk TV.",
+                        programName: "Nginfoyuk Malam",
+                      },
+                      ...data.videos,
+                    ],
+                  })
+                }
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-ui border border-rule bg-paper-2 px-3 text-xs font-bold text-ink hover:border-accent cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Tambah Item Manual</span>
+              </button>
+            </div>
+          </div>
           {data.videos.map((v, idx) => (
             <div key={v.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -236,6 +362,38 @@ export function AdminMediaClient() {
 
       {tab === "shortClips" ? (
         <div className="space-y-4">
+          <div className="flex flex-col gap-3 rounded-ui border border-dashed border-accent bg-paper p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-sm font-bold text-ink">
+                Unggah Klip Video Baru (MP4, MOV, WebM, dll)
+              </p>
+              <p className="text-xs text-ink-2">
+                Unggah file `.mp4` atau `.mov` langsung dari perangkat Anda untuk otomatis tampil di slider Klip Trending.
+              </p>
+            </div>
+            <div className="shrink-0">
+              <input
+                ref={quickClipInputRef}
+                type="file"
+                accept=".mp4,.mov,video/mp4,video/quicktime,video/*,.m4v,.webm,.mkv,.avi,.ogv,.flv,.wmv,.3gp"
+                onChange={(e) => handleQuickVideoUpload(e, "shortClips")}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploadingVideo}
+                onClick={() => quickClipInputRef.current?.click()}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-ui bg-accent px-4 py-2 text-xs font-bold text-accent-ink hover:opacity-90 disabled:opacity-60 cursor-pointer"
+              >
+                {uploadingVideo ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Video className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{uploadingVideo ? "Mengunggah Klip…" : "Unggah Klip MP4 / MOV"}</span>
+              </button>
+            </div>
+          </div>
           {data.shortClips.map((clip, idx) => (
             <div key={clip.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-4 items-end">

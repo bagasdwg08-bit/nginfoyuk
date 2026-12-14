@@ -302,7 +302,7 @@ export function AdminArticlesClient() {
             mediaKind="video"
             allowClear
             compact
-            label="Video Pendukung Berita (Opsional — Semua Format Video)"
+            label="Video Pendukung Berita (Opsional — MP4, MOV, WebM, MKV, dll)"
             value={draft.videoUrl ?? ""}
             onChange={(v) => setDraft({ ...draft, videoUrl: v })}
           />

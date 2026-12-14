@@ -17,7 +17,7 @@ interface AdminAssetPickerProps {
 }
 
 const VIDEO_ACCEPT =
-  "video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.ogv,.ogg,.flv,.wmv,.3gp,.mpeg,.mpg,.ts,.mts,.m2ts";
+  ".mp4,.mov,video/mp4,video/quicktime,video/*,.m4v,.webm,.mkv,.avi,.ogv,.ogg,.flv,.wmv,.3gp,.mpeg,.mpg,.ts,.mts,.m2ts";
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 
 export function AdminAssetPicker({
@@ -166,7 +166,7 @@ export function AdminAssetPicker({
                 ? "Tersimpan di Pustaka Aset Admin"
                 : "Aset Bawaan Redaksi Nginfoyuk"
               : isVideoMode
-                ? "Opsional: unggah video dalam format apa pun (MP4, WebM, MOV, MKV, AVI, dll)"
+                ? "Pilih atau unggah file video (.mp4, .mov, .webm, .mkv, .avi, dll)"
                 : "Pilih dari komputer atau pustaka aset"}
           </p>
         </div>
