@@ -7,23 +7,9 @@ import {
   AdminNotice,
   AdminTextareaField,
 } from "@/components/admin/AdminUiHelpers";
+import { AdminAssetPicker } from "@/components/admin/AdminAssetPicker";
 import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import { Article, ArticleBlock, ChannelDefinition } from "@/types/news";
-
-const EDITORIAL_PHOTO_PRESETS = [
-  { label: "Nasional — Transit Perkotaan", value: "/images/editorial/nasional-transit.jpg" },
-  { label: "Tekno — Chip & Komputasi", value: "/images/editorial/tekno-chip.jpg" },
-  { label: "Tekno — Perangkat Digital", value: "/images/editorial/tekno-device.jpg" },
-  { label: "Money — Bursa & Keuangan", value: "/images/editorial/money-finance.jpg" },
-  { label: "Bola — Laga Stadion", value: "/images/editorial/bola-match.jpg" },
-  { label: "Megapolitan — Gedung Ibu Kota", value: "/images/editorial/megapolitan-skyline.jpg" },
-  { label: "Regional — Pasar Nusantara", value: "/images/editorial/regional-market.jpg" },
-  { label: "Global — Pelabuhan Dunia", value: "/images/editorial/global-port.jpg" },
-  { label: "Otomotif — Jalan Tol", value: "/images/editorial/otomotif-road.jpg" },
-  { label: "Edukasi — Perpustakaan", value: "/images/editorial/edukasi-library.jpg" },
-  { label: "Lifestyle — Kesehatan", value: "/images/editorial/lifestyle-health.jpg" },
-  { label: "Kolom — Meja Redaksi", value: "/images/editorial/kolom-desk.jpg" },
-];
 
 function createEmptyDraft(channels: ChannelDefinition[]): Partial<Article> {
   const defaultChannel = channels[0] ?? { slug: "nasional", name: "Nasional" };
@@ -306,33 +292,13 @@ export function AdminArticlesClient() {
             placeholder="Ringkasan dua kalimat utama untuk kartu artikel di beranda…"
           />
 
+          <AdminAssetPicker
+            label="Gambar Sampul Berita (Unggah dari Perangkat atau Pilih Aset)"
+            value={draft.coverImage ?? "/images/editorial/nasional-transit.jpg"}
+            onChange={(v) => setDraft({ ...draft, coverImage: v })}
+          />
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <label className="block space-y-1 text-xs">
-              <span className="font-bold text-ink">Pilih Preset Foto Redaksi</span>
-              <select
-                value={
-                  EDITORIAL_PHOTO_PRESETS.some((p) => p.value === draft.coverImage)
-                    ? draft.coverImage
-                    : ""
-                }
-                onChange={(e) => {
-                  if (e.target.value) setDraft({ ...draft, coverImage: e.target.value });
-                }}
-                className="min-h-[40px] w-full rounded-ui border border-rule bg-paper-2 px-3 text-xs text-ink"
-              >
-                <option value="">-- Gunakan URL Kustom di Sebelah --</option>
-                {EDITORIAL_PHOTO_PRESETS.map((p) => (
-                  <option key={p.value} value={p.value}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <AdminInputField
-              label="URL Gambar Sampul (Path Lokal / HTTPS)"
-              value={draft.coverImage ?? ""}
-              onChange={(v) => setDraft({ ...draft, coverImage: v })}
-            />
             <AdminInputField
               label="Nama Penulis"
               value={draft.author?.name ?? ""}

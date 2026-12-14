@@ -1,0 +1,73 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
+import {
+  deleteAdminAsset,
+  listAdminAssetMetas,
+  saveAdminAssetFromBuffer,
+} from "@/lib/cms-store";
+
+export async function GET() {
+  const auth = await requireAdminApi();
+  if (!auth.ok) return auth.response;
+
+  return NextResponse.json(
+    { assets: listAdminAssetMetas() },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
+export async function POST(req: NextRequest) {
+  const auth = await requireAdminApi();
+  if (!auth.ok) return auth.response;
+
+  try {
+    const formData = await req.formData();
+    const file = formData.get("file");
+    const customName = formData.get("name");
+
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { error: "Pilih file gambar dari perangkat Anda." },
+        { status: 400 }
+      );
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    const name =
+      typeof customName === "string" && customName.trim().length > 0
+        ? customName.trim()
+        : file.name || "Aset Media";
+
+    const result = saveAdminAssetFromBuffer({ name, buffer });
+    if ("error" in result) {
+      return NextResponse.json({ error: result.error }, { status: 400 });
+    }
+
+    revalidatePublicSite();
+    return NextResponse.json({ asset: result }, { status: 201 });
+  } catch {
+    return NextResponse.json(
+      { error: "Gagal memproses unggahan aset gambar." },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const auth = await requireAdminApi();
+  if (!auth.ok) return auth.response;
+
+  const id = new URL(req.url).searchParams.get("id")?.trim() ?? "";
+  if (!id || !/^[a-zA-Z0-9_-]{4,64}$/.test(id)) {
+    return NextResponse.json({ error: "ID aset tidak valid." }, { status: 400 });
+  }
+
+  const removed = deleteAdminAsset(id);
+  if (!removed) {
+    return NextResponse.json({ error: "Aset tidak ditemukan." }, { status: 404 });
+  }
+
+  revalidatePublicSite();
+  return NextResponse.json({ ok: true, id }, { status: 200 });
+}

@@ -68,10 +68,23 @@ export interface TrendingTagItem {
   slug: string;
 }
 
+export interface AdminMediaAsset {
+  id: string;
+  name: string;
+  mimeType: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+  sizeBytes: number;
+  dataBase64: string;
+  url: string;
+  createdAt: string;
+}
+
+export type AdminMediaAssetMeta = Omit<AdminMediaAsset, "dataBase64">;
+
 export interface CmsSnapshot {
   updatedAt: string;
   siteConfig: SiteIdentityConfig;
   adConfig: AdAndBannerConfig;
+  mediaAssets: AdminMediaAsset[];
   articles: Article[];
   columnists: AuthorProfile[];
   channels: ChannelDefinition[];

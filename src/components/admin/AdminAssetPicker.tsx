@@ -1,0 +1,359 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { Check, FolderOpen, ImagePlus, Loader2, X } from "lucide-react";
+import { prepareAssetUploadFile } from "@/lib/client-image";
+import { BUILTIN_MEDIA_ASSETS } from "@/lib/cms-defaults";
+import { AdminMediaAssetMeta } from "@/types/cms";
+
+interface AdminAssetPickerProps {
+  label: string;
+  value: string;
+  onChange: (assetPath: string) => void;
+  compact?: boolean;
+  hint?: string;
+}
+
+export function AdminAssetPicker({
+  label,
+  value,
+  onChange,
+  compact = false,
+  hint,
+}: AdminAssetPickerProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [tab, setTab] = useState<"uploads" | "builtin">("uploads");
+  const [uploadedAssets, setUploadedAssets] = useState<AdminMediaAssetMeta[]>([]);
+  const [loadingList, setLoadingList] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (!libraryOpen) return;
+    let active = true;
+    fetch("/api/admin/assets", { cache: "no-store" })
+      .then(async (res) => {
+        if (res.ok) {
+          const json = (await res.json()) as { assets: AdminMediaAssetMeta[] };
+          if (active) setUploadedAssets(json.assets);
+        }
+      })
+      .catch(() => {
+        // ignore
+      })
+      .finally(() => {
+        if (active) setLoadingList(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [libraryOpen]);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setError("");
+    setUploading(true);
+    try {
+      const prepared = await prepareAssetUploadFile(file);
+      const fd = new FormData();
+      fd.append("file", prepared);
+      fd.append("name", file.name);
+
+      const res = await fetch("/api/admin/assets", {
+        method: "POST",
+        body: fd,
+      });
+      const json = (await res.json()) as { asset?: AdminMediaAssetMeta; error?: string };
+      if (!res.ok || !json.asset) {
+        throw new Error(json.error ?? "Gagal mengunggah aset.");
+      }
+      setUploadedAssets((prev) => [json.asset!, ...prev]);
+      onChange(json.asset.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengunggah file gambar.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const selectedBuiltin = BUILTIN_MEDIA_ASSETS.find((b) => b.path === value);
+  const selectedUploaded = uploadedAssets.find((u) => u.url === value);
+  const displayName =
+    selectedUploaded?.name ??
+    selectedBuiltin?.label ??
+    (value.startsWith("/api/assets/") ? "Aset Unggahan Admin" : "Aset Media Terpilih");
+
+  const q = search.trim().toLowerCase();
+  const filteredUploads = q
+    ? uploadedAssets.filter((a) => a.name.toLowerCase().includes(q))
+    : uploadedAssets;
+  const filteredBuiltin = q
+    ? BUILTIN_MEDIA_ASSETS.filter(
+        (b) =>
+          b.label.toLowerCase().includes(q) || b.category.toLowerCase().includes(q)
+      )
+    : BUILTIN_MEDIA_ASSETS;
+
+  return (
+    <div className="space-y-1.5 text-xs">
+      <span className="block font-bold text-ink">{label}</span>
+
+      <div
+        className={`flex flex-wrap items-center gap-3 rounded-ui border border-rule bg-paper-2 ${
+          compact ? "p-2.5" : "p-3"
+        }`}
+      >
+        <div
+          className={`shrink-0 overflow-hidden rounded-ui border border-rule bg-paper ${
+            compact ? "h-12 w-16" : "h-16 w-24"
+          }`}
+        >
+          {value ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={value}
+              alt={displayName}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-muted">
+              Kosong
+            </div>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="truncate font-bold text-ink">{displayName}</p>
+          <p className="text-xs text-muted">
+            {value.startsWith("/api/assets/")
+              ? "Tersimpan di Pustaka Aset Admin"
+              : "Aset Bawaan Redaksi Nginfoyuk"}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-ui bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink hover:opacity-90 disabled:opacity-60 cursor-pointer"
+          >
+            {uploading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{uploading ? "Mengunggah…" : "Unggah Gambar"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setLoadingList(true);
+              setLibraryOpen(true);
+            }}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-ui border border-rule bg-paper px-3 py-1.5 text-xs font-bold text-ink hover:border-accent cursor-pointer"
+          >
+            <FolderOpen className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            <span>Pilih Aset</span>
+          </button>
+        </div>
+      </div>
+
+      {hint ? <span className="block text-xs text-muted">{hint}</span> : null}
+      {error ? (
+        <p role="alert" className="text-xs font-medium text-mark">
+          {error}
+        </p>
+      ) : null}
+
+      {libraryOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pustaka Aset Media Admin"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-scrim-strong p-4"
+        >
+          <div className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-ui border border-rule bg-paper text-ink">
+            <div className="flex items-center justify-between border-b border-rule px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-bold text-ink">Pustaka Aset Media Nginfoyuk</h3>
+                <p className="text-xs text-muted">
+                  Pilih aset unggahan admin sendiri atau koleksi gambar redaksi tanpa tautan URL.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLibraryOpen(false)}
+                aria-label="Tutup pustaka aset"
+                className="flex h-9 w-9 items-center justify-center rounded-ui border border-rule text-muted hover:text-ink cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-paper-2 px-5 py-3">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab("uploads")}
+                  className={`min-h-[36px] rounded-ui px-3 text-xs font-bold cursor-pointer ${
+                    tab === "uploads"
+                      ? "bg-field text-field-ink"
+                      : "border border-rule bg-paper text-ink"
+                  }`}
+                >
+                  Unggahan Admin ({uploadedAssets.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab("builtin")}
+                  className={`min-h-[36px] rounded-ui px-3 text-xs font-bold cursor-pointer ${
+                    tab === "builtin"
+                      ? "bg-field text-field-ink"
+                      : "border border-rule bg-paper text-ink"
+                  }`}
+                >
+                  Koleksi Redaksi ({BUILTIN_MEDIA_ASSETS.length})
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama aset…"
+                  className="min-h-[36px] rounded-ui border border-rule bg-paper px-3 text-xs text-ink focus:border-accent focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-ui bg-accent px-3 text-xs font-bold text-accent-ink cursor-pointer"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Unggah Baru</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5">
+              {tab === "uploads" ? (
+                loadingList ? (
+                  <p className="py-8 text-center text-xs text-muted">Memuat unggahan admin…</p>
+                ) : filteredUploads.length === 0 ? (
+                  <div className="rounded-ui border border-dashed border-rule p-8 text-center space-y-3">
+                    <p className="text-xs text-ink-2">
+                      Belum ada aset gambar yang diunggah dari perangkat admin.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-ui bg-accent px-4 text-xs font-bold text-accent-ink cursor-pointer"
+                    >
+                      <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                      <span>Unggah Gambar Pertama</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                    {filteredUploads.map((asset) => {
+                      const active = value === asset.url;
+                      return (
+                        <button
+                          key={asset.id}
+                          type="button"
+                          onClick={() => {
+                            onChange(asset.url);
+                            setLibraryOpen(false);
+                          }}
+                          className={`group overflow-hidden rounded-ui border text-left transition-colors cursor-pointer ${
+                            active
+                              ? "border-accent ring-2 ring-accent/30"
+                              : "border-rule hover:border-accent"
+                          }`}
+                        >
+                          <div className="relative aspect-[16/10] w-full bg-paper-2">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={asset.url}
+                              alt={asset.name}
+                              className="h-full w-full object-cover"
+                            />
+                            {active ? (
+                              <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink">
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="p-2">
+                            <p className="truncate text-xs font-bold text-ink">{asset.name}</p>
+                            <p className="num text-xs text-muted">
+                              {Math.max(1, Math.round(asset.sizeBytes / 1024))} KB
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                  {filteredBuiltin.map((preset) => {
+                    const active = value === preset.path;
+                    return (
+                      <button
+                        key={preset.path}
+                        type="button"
+                        onClick={() => {
+                          onChange(preset.path);
+                          setLibraryOpen(false);
+                        }}
+                        className={`group overflow-hidden rounded-ui border text-left transition-colors cursor-pointer ${
+                          active
+                            ? "border-accent ring-2 ring-accent/30"
+                            : "border-rule hover:border-accent"
+                        }`}
+                      >
+                        <div className="relative aspect-[16/10] w-full bg-paper-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={preset.path}
+                            alt={preset.label}
+                            className="h-full w-full object-cover"
+                          />
+                          {active ? (
+                            <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-accent-ink">
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="p-2">
+                          <p className="truncate text-xs font-bold text-ink">{preset.label}</p>
+                          <p className="text-xs text-muted">{preset.category}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

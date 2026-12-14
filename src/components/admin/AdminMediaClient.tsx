@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { AdminInputField, AdminNotice } from "@/components/admin/AdminUiHelpers";
+import { AdminAssetPicker } from "@/components/admin/AdminAssetPicker";
 import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   EventItem,
@@ -183,15 +184,6 @@ export function AdminMediaClient() {
                   }}
                 />
                 <AdminInputField
-                  label="URL Gambar Sampul"
-                  value={v.coverImage}
-                  onChange={(val) => {
-                    const next = [...data.videos];
-                    next[idx] = { ...v, coverImage: val };
-                    setData({ ...data, videos: next });
-                  }}
-                />
-                <AdminInputField
                   label="Ringkasan"
                   value={v.summary}
                   onChange={(val) => {
@@ -200,6 +192,18 @@ export function AdminMediaClient() {
                     setData({ ...data, videos: next });
                   }}
                 />
+                <div className="md:col-span-2">
+                  <AdminAssetPicker
+                    compact
+                    label="Sampul Video"
+                    value={v.coverImage}
+                    onChange={(val) => {
+                      const next = [...data.videos];
+                      next[idx] = { ...v, coverImage: val };
+                      setData({ ...data, videos: next });
+                    }}
+                  />
+                </div>
                 <div className="flex items-end">
                   <button
                     type="button"
@@ -221,43 +225,55 @@ export function AdminMediaClient() {
       {tab === "shortClips" ? (
         <div className="space-y-4">
           {data.shortClips.map((clip, idx) => (
-            <div key={clip.id} className="rounded-ui border border-rule bg-paper p-4 grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
-              <AdminInputField
-                label="Judul Klip"
-                value={clip.title}
+            <div key={clip.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
+                <AdminInputField
+                  label="Judul Klip"
+                  value={clip.title}
+                  onChange={(val) => {
+                    const next = [...data.shortClips];
+                    next[idx] = { ...clip, title: val };
+                    setData({ ...data, shortClips: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Kanal"
+                  value={clip.channelName}
+                  onChange={(val) => {
+                    const next = [...data.shortClips];
+                    next[idx] = { ...clip, channelName: val };
+                    setData({ ...data, shortClips: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Durasi & Penayangan"
+                  value={`${clip.duration}`}
+                  onChange={(val) => {
+                    const next = [...data.shortClips];
+                    next[idx] = { ...clip, duration: val };
+                    setData({ ...data, shortClips: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setData({ ...data, shortClips: data.shortClips.filter((_, i) => i !== idx) })
+                  }
+                  className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
+                >
+                  Hapus Klip
+                </button>
+              </div>
+              <AdminAssetPicker
+                compact
+                label="Sampul Klip"
+                value={clip.coverImage}
                 onChange={(val) => {
                   const next = [...data.shortClips];
-                  next[idx] = { ...clip, title: val };
+                  next[idx] = { ...clip, coverImage: val };
                   setData({ ...data, shortClips: next });
                 }}
               />
-              <AdminInputField
-                label="Kanal"
-                value={clip.channelName}
-                onChange={(val) => {
-                  const next = [...data.shortClips];
-                  next[idx] = { ...clip, channelName: val };
-                  setData({ ...data, shortClips: next });
-                }}
-              />
-              <AdminInputField
-                label="Durasi & Penayangan"
-                value={`${clip.duration}`}
-                onChange={(val) => {
-                  const next = [...data.shortClips];
-                  next[idx] = { ...clip, duration: val };
-                  setData({ ...data, shortClips: next });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setData({ ...data, shortClips: data.shortClips.filter((_, i) => i !== idx) })
-                }
-                className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
-              >
-                Hapus Klip
-              </button>
             </div>
           ))}
         </div>
@@ -266,43 +282,55 @@ export function AdminMediaClient() {
       {tab === "podcasts" ? (
         <div className="space-y-4">
           {data.podcasts.map((pod, idx) => (
-            <div key={pod.id} className="rounded-ui border border-rule bg-paper p-4 grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
-              <AdminInputField
-                label="Judul Episode"
-                value={pod.title}
+            <div key={pod.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
+                <AdminInputField
+                  label="Judul Episode"
+                  value={pod.title}
+                  onChange={(val) => {
+                    const next = [...data.podcasts];
+                    next[idx] = { ...pod, title: val };
+                    setData({ ...data, podcasts: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Nama Program"
+                  value={pod.showName}
+                  onChange={(val) => {
+                    const next = [...data.podcasts];
+                    next[idx] = { ...pod, showName: val };
+                    setData({ ...data, podcasts: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Durasi"
+                  value={pod.duration}
+                  onChange={(val) => {
+                    const next = [...data.podcasts];
+                    next[idx] = { ...pod, duration: val };
+                    setData({ ...data, podcasts: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setData({ ...data, podcasts: data.podcasts.filter((_, i) => i !== idx) })
+                  }
+                  className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
+                >
+                  Hapus Episode
+                </button>
+              </div>
+              <AdminAssetPicker
+                compact
+                label="Sampul Podcast"
+                value={pod.coverImage}
                 onChange={(val) => {
                   const next = [...data.podcasts];
-                  next[idx] = { ...pod, title: val };
+                  next[idx] = { ...pod, coverImage: val };
                   setData({ ...data, podcasts: next });
                 }}
               />
-              <AdminInputField
-                label="Nama Program"
-                value={pod.showName}
-                onChange={(val) => {
-                  const next = [...data.podcasts];
-                  next[idx] = { ...pod, showName: val };
-                  setData({ ...data, podcasts: next });
-                }}
-              />
-              <AdminInputField
-                label="Durasi"
-                value={pod.duration}
-                onChange={(val) => {
-                  const next = [...data.podcasts];
-                  next[idx] = { ...pod, duration: val };
-                  setData({ ...data, podcasts: next });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setData({ ...data, podcasts: data.podcasts.filter((_, i) => i !== idx) })
-                }
-                className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
-              >
-                Hapus Episode
-              </button>
             </div>
           ))}
         </div>
@@ -311,43 +339,55 @@ export function AdminMediaClient() {
       {tab === "komik" ? (
         <div className="space-y-4">
           {data.komik.map((km, idx) => (
-            <div key={km.id} className="rounded-ui border border-rule bg-paper p-4 grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
-              <AdminInputField
-                label="Judul Komik"
-                value={km.title}
+            <div key={km.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
+                <AdminInputField
+                  label="Judul Komik"
+                  value={km.title}
+                  onChange={(val) => {
+                    const next = [...data.komik];
+                    next[idx] = { ...km, title: val };
+                    setData({ ...data, komik: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Genre"
+                  value={km.genre}
+                  onChange={(val) => {
+                    const next = [...data.komik];
+                    next[idx] = { ...km, genre: val };
+                    setData({ ...data, komik: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Episode"
+                  value={km.episodeLabel}
+                  onChange={(val) => {
+                    const next = [...data.komik];
+                    next[idx] = { ...km, episodeLabel: val };
+                    setData({ ...data, komik: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setData({ ...data, komik: data.komik.filter((_, i) => i !== idx) })
+                  }
+                  className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
+                >
+                  Hapus
+                </button>
+              </div>
+              <AdminAssetPicker
+                compact
+                label="Gambar Komik"
+                value={km.coverImage}
                 onChange={(val) => {
                   const next = [...data.komik];
-                  next[idx] = { ...km, title: val };
+                  next[idx] = { ...km, coverImage: val };
                   setData({ ...data, komik: next });
                 }}
               />
-              <AdminInputField
-                label="Genre"
-                value={km.genre}
-                onChange={(val) => {
-                  const next = [...data.komik];
-                  next[idx] = { ...km, genre: val };
-                  setData({ ...data, komik: next });
-                }}
-              />
-              <AdminInputField
-                label="Episode"
-                value={km.episodeLabel}
-                onChange={(val) => {
-                  const next = [...data.komik];
-                  next[idx] = { ...km, episodeLabel: val };
-                  setData({ ...data, komik: next });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setData({ ...data, komik: data.komik.filter((_, i) => i !== idx) })
-                }
-                className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
-              >
-                Hapus
-              </button>
             </div>
           ))}
         </div>
@@ -356,43 +396,55 @@ export function AdminMediaClient() {
       {tab === "galleries" ? (
         <div className="space-y-4">
           {data.galleries.map((gal, idx) => (
-            <div key={gal.id} className="rounded-ui border border-rule bg-paper p-4 grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
-              <AdminInputField
-                label="Judul Album Foto"
-                value={gal.title}
+            <div key={gal.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
+                <AdminInputField
+                  label="Judul Album Foto"
+                  value={gal.title}
+                  onChange={(val) => {
+                    const next = [...data.galleries];
+                    next[idx] = { ...gal, title: val };
+                    setData({ ...data, galleries: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Kanal"
+                  value={gal.channelName}
+                  onChange={(val) => {
+                    const next = [...data.galleries];
+                    next[idx] = { ...gal, channelName: val };
+                    setData({ ...data, galleries: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Fotografer"
+                  value={gal.photographer}
+                  onChange={(val) => {
+                    const next = [...data.galleries];
+                    next[idx] = { ...gal, photographer: val };
+                    setData({ ...data, galleries: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setData({ ...data, galleries: data.galleries.filter((_, i) => i !== idx) })
+                  }
+                  className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
+                >
+                  Hapus Album
+                </button>
+              </div>
+              <AdminAssetPicker
+                compact
+                label="Sampul Album Foto"
+                value={gal.coverImage}
                 onChange={(val) => {
                   const next = [...data.galleries];
-                  next[idx] = { ...gal, title: val };
+                  next[idx] = { ...gal, coverImage: val };
                   setData({ ...data, galleries: next });
                 }}
               />
-              <AdminInputField
-                label="Kanal"
-                value={gal.channelName}
-                onChange={(val) => {
-                  const next = [...data.galleries];
-                  next[idx] = { ...gal, channelName: val };
-                  setData({ ...data, galleries: next });
-                }}
-              />
-              <AdminInputField
-                label="Fotografer"
-                value={gal.photographer}
-                onChange={(val) => {
-                  const next = [...data.galleries];
-                  next[idx] = { ...gal, photographer: val };
-                  setData({ ...data, galleries: next });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setData({ ...data, galleries: data.galleries.filter((_, i) => i !== idx) })
-                }
-                className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
-              >
-                Hapus Album
-              </button>
             </div>
           ))}
         </div>
@@ -427,43 +479,55 @@ export function AdminMediaClient() {
           </button>
 
           {data.events.map((ev, idx) => (
-            <div key={ev.id} className="rounded-ui border border-rule bg-paper p-4 grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
-              <AdminInputField
-                label="Nama Event"
-                value={ev.title}
+            <div key={ev.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-4 items-end">
+                <AdminInputField
+                  label="Nama Event"
+                  value={ev.title}
+                  onChange={(val) => {
+                    const next = [...data.events];
+                    next[idx] = { ...ev, title: val };
+                    setData({ ...data, events: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Tanggal"
+                  value={ev.dateLabel}
+                  onChange={(val) => {
+                    const next = [...data.events];
+                    next[idx] = { ...ev, dateLabel: val };
+                    setData({ ...data, events: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Lokasi"
+                  value={ev.location}
+                  onChange={(val) => {
+                    const next = [...data.events];
+                    next[idx] = { ...ev, location: val };
+                    setData({ ...data, events: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setData({ ...data, events: data.events.filter((_, i) => i !== idx) })
+                  }
+                  className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
+                >
+                  Hapus Event
+                </button>
+              </div>
+              <AdminAssetPicker
+                compact
+                label="Poster Event"
+                value={ev.coverImage}
                 onChange={(val) => {
                   const next = [...data.events];
-                  next[idx] = { ...ev, title: val };
+                  next[idx] = { ...ev, coverImage: val };
                   setData({ ...data, events: next });
                 }}
               />
-              <AdminInputField
-                label="Tanggal"
-                value={ev.dateLabel}
-                onChange={(val) => {
-                  const next = [...data.events];
-                  next[idx] = { ...ev, dateLabel: val };
-                  setData({ ...data, events: next });
-                }}
-              />
-              <AdminInputField
-                label="Lokasi"
-                value={ev.location}
-                onChange={(val) => {
-                  const next = [...data.events];
-                  next[idx] = { ...ev, location: val };
-                  setData({ ...data, events: next });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setData({ ...data, events: data.events.filter((_, i) => i !== idx) })
-                }
-                className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
-              >
-                Hapus Event
-              </button>
             </div>
           ))}
         </div>
@@ -499,52 +563,64 @@ export function AdminMediaClient() {
           </button>
 
           {data.products.map((prd, idx) => (
-            <div key={prd.id} className="rounded-ui border border-rule bg-paper p-4 grid grid-cols-1 gap-3 md:grid-cols-5 items-end">
-              <AdminInputField
-                label="Nama Produk"
-                value={prd.name}
+            <div key={prd.id} className="rounded-ui border border-rule bg-paper p-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-5 items-end">
+                <AdminInputField
+                  label="Nama Produk"
+                  value={prd.name}
+                  onChange={(val) => {
+                    const next = [...data.products];
+                    next[idx] = { ...prd, name: val };
+                    setData({ ...data, products: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Merchant"
+                  value={prd.merchant}
+                  onChange={(val) => {
+                    const next = [...data.products];
+                    next[idx] = { ...prd, merchant: val };
+                    setData({ ...data, products: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Harga Jual"
+                  value={prd.priceLabel}
+                  onChange={(val) => {
+                    const next = [...data.products];
+                    next[idx] = { ...prd, priceLabel: val };
+                    setData({ ...data, products: next });
+                  }}
+                />
+                <AdminInputField
+                  label="Badge Diskon"
+                  value={prd.discountBadge ?? ""}
+                  onChange={(val) => {
+                    const next = [...data.products];
+                    next[idx] = { ...prd, discountBadge: val || undefined };
+                    setData({ ...data, products: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setData({ ...data, products: data.products.filter((_, i) => i !== idx) })
+                  }
+                  className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
+                >
+                  Hapus Produk
+                </button>
+              </div>
+              <AdminAssetPicker
+                compact
+                label="Foto Produk Store"
+                value={prd.coverImage}
                 onChange={(val) => {
                   const next = [...data.products];
-                  next[idx] = { ...prd, name: val };
+                  next[idx] = { ...prd, coverImage: val };
                   setData({ ...data, products: next });
                 }}
               />
-              <AdminInputField
-                label="Merchant"
-                value={prd.merchant}
-                onChange={(val) => {
-                  const next = [...data.products];
-                  next[idx] = { ...prd, merchant: val };
-                  setData({ ...data, products: next });
-                }}
-              />
-              <AdminInputField
-                label="Harga Jual"
-                value={prd.priceLabel}
-                onChange={(val) => {
-                  const next = [...data.products];
-                  next[idx] = { ...prd, priceLabel: val };
-                  setData({ ...data, products: next });
-                }}
-              />
-              <AdminInputField
-                label="Badge Diskon"
-                value={prd.discountBadge ?? ""}
-                onChange={(val) => {
-                  const next = [...data.products];
-                  next[idx] = { ...prd, discountBadge: val || undefined };
-                  setData({ ...data, products: next });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() =>
-                  setData({ ...data, products: data.products.filter((_, i) => i !== idx) })
-                }
-                className="min-h-[40px] rounded-ui border border-rule bg-paper-2 text-xs font-bold text-mark cursor-pointer"
-              >
-                Hapus Produk
-              </button>
             </div>
           ))}
         </div>

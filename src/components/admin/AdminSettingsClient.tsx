@@ -7,6 +7,7 @@ import {
   AdminNotice,
   AdminTextareaField,
 } from "@/components/admin/AdminUiHelpers";
+import { AdminAssetPicker } from "@/components/admin/AdminAssetPicker";
 import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
 import { AdAndBannerConfig, SiteIdentityConfig } from "@/types/cms";
@@ -147,11 +148,11 @@ export function AdminSettingsClient() {
             value={siteConfig.siteTitle}
             onChange={(v) => setSiteConfig({ ...siteConfig, siteTitle: v })}
           />
-          <AdminInputField
-            label="URL Logo (Path Lokal / HTTPS)"
+          <AdminAssetPicker
+            compact
+            label="Logo Portal (Unggah dari Perangkat atau Pilih Aset)"
             value={siteConfig.logoUrl}
             onChange={(v) => setSiteConfig({ ...siteConfig, logoUrl: v })}
-            hint="Default: /images/nginfoyuk-logo.png"
           />
           <AdminInputField
             label="Nama Keanggotaan Premium"

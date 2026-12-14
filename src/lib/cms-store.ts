@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -22,6 +23,8 @@ import {
 import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
 import {
   AdAndBannerConfig,
+  AdminMediaAsset,
+  AdminMediaAssetMeta,
   CmsSnapshot,
   SiteIdentityConfig,
   TrendingTagItem,
@@ -49,6 +52,7 @@ function createDefaultSnapshot(): CmsSnapshot {
     updatedAt: new Date().toISOString(),
     siteConfig: structuredClone(DEFAULT_SITE_CONFIG),
     adConfig: structuredClone(DEFAULT_AD_CONFIG),
+    mediaAssets: [],
     articles: structuredClone(ARTICLES),
     columnists: structuredClone(COLUMNISTS),
     channels: structuredClone(CHANNELS),
@@ -92,6 +96,7 @@ function loadPersistedSnapshot(): CmsSnapshot {
           ...parsed,
           siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
           adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
+          mediaAssets: Array.isArray(parsed.mediaAssets) ? parsed.mediaAssets : [],
         };
       }
     } catch {
@@ -419,4 +424,106 @@ export function resetCmsToDefaults(): CmsSnapshot {
   globalThis.__nginfoyukCmsStore = fresh;
   persistSnapshot(fresh);
   return fresh;
+}
+
+export function detectImageMimeFromBuffer(
+  buf: Buffer
+): AdminMediaAsset["mimeType"] | null {
+  if (buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return "image/jpeg";
+  }
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47
+  ) {
+    return "image/png";
+  }
+  // GIF: GIF87a / GIF89a
+  if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x38) {
+    return "image/gif";
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buf.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return null;
+}
+
+export function listAdminAssetMetas(): AdminMediaAssetMeta[] {
+  const store = getCmsSnapshot();
+  return store.mediaAssets.map((a) => ({
+    id: a.id,
+    name: a.name,
+    mimeType: a.mimeType,
+    sizeBytes: a.sizeBytes,
+    url: a.url,
+    createdAt: a.createdAt,
+  }));
+}
+
+export function getAdminAssetById(id: string): AdminMediaAsset | null {
+  if (!/^[a-zA-Z0-9_-]{4,64}$/.test(id)) return null;
+  const store = getCmsSnapshot();
+  return store.mediaAssets.find((a) => a.id === id) ?? null;
+}
+
+export function saveAdminAssetFromBuffer(input: {
+  name: string;
+  buffer: Buffer;
+}): AdminMediaAssetMeta | { error: string } {
+  if (input.buffer.length === 0 || input.buffer.length > 2 * 1024 * 1024) {
+    return { error: "Ukuran gambar harus antara 1 byte hingga 2 MB." };
+  }
+  const detectedMime = detectImageMimeFromBuffer(input.buffer);
+  if (!detectedMime) {
+    return { error: "Format file tidak didukung. Gunakan JPG, PNG, WebP, atau GIF." };
+  }
+
+  const store = getCmsSnapshot();
+  const id = `asset-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+  const cleanName = cleanText(
+    input.name.replace(/\.[^.]+$/, ""),
+    60,
+    "Aset Media Admin"
+  );
+  const asset: AdminMediaAsset = {
+    id,
+    name: cleanName,
+    mimeType: detectedMime,
+    sizeBytes: input.buffer.length,
+    dataBase64: input.buffer.toString("base64"),
+    url: `/api/assets/${id}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  store.mediaAssets = [asset, ...store.mediaAssets].slice(0, 60);
+  persistSnapshot(store);
+
+  return {
+    id: asset.id,
+    name: asset.name,
+    mimeType: asset.mimeType,
+    sizeBytes: asset.sizeBytes,
+    url: asset.url,
+    createdAt: asset.createdAt,
+  };
+}
+
+export function deleteAdminAsset(id: string): boolean {
+  const store = getCmsSnapshot();
+  const prevLen = store.mediaAssets.length;
+  store.mediaAssets = store.mediaAssets.filter((a) => a.id !== id);
+  if (store.mediaAssets.length !== prevLen) {
+    persistSnapshot(store);
+    return true;
+  }
+  return false;
 }

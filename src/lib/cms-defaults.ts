@@ -53,3 +53,43 @@ export const DEFAULT_AD_CONFIG: AdAndBannerConfig = {
   stickyBottomBrand: "Nginfoyuk+",
   stickyBottomCta: "Aktifkan",
 };
+
+export interface BuiltinAssetPreset {
+  label: string;
+  category: string;
+  path: string;
+}
+
+export const BUILTIN_MEDIA_ASSETS: BuiltinAssetPreset[] = [
+  { label: "Logo Resmi Nginfoyuk", category: "Branding", path: "/images/nginfoyuk-logo.png" },
+  { label: "Nasional — Transit Perkotaan", category: "Berita", path: "/images/editorial/nasional-transit.jpg" },
+  { label: "Megapolitan — Gedung Ibu Kota", category: "Berita", path: "/images/editorial/megapolitan-skyline.jpg" },
+  { label: "Regional — Pasar Nusantara", category: "Berita", path: "/images/editorial/regional-market.jpg" },
+  { label: "Global — Pelabuhan Dunia", category: "Berita", path: "/images/editorial/global-port.jpg" },
+  { label: "Tekno — Chip & Komputasi", category: "Tekno", path: "/images/editorial/tekno-chip.jpg" },
+  { label: "Tekno — Perangkat Digital", category: "Tekno", path: "/images/editorial/tekno-device.jpg" },
+  { label: "Sains — Antariksa & Riset", category: "Tekno", path: "/images/editorial/sains-space.jpg" },
+  { label: "Money — Bursa & Keuangan", category: "Ekonomi", path: "/images/editorial/money-finance.jpg" },
+  { label: "UMKM — Kerajinan Lokal", category: "Ekonomi", path: "/images/editorial/umkm-craft.jpg" },
+  { label: "Properti — Hunian Modern", category: "Ekonomi", path: "/images/editorial/properti-housing.jpg" },
+  { label: "Bola — Laga Stadion", category: "Olahraga", path: "/images/editorial/bola-match.jpg" },
+  { label: "Bola — Lintasan Atletik", category: "Olahraga", path: "/images/editorial/bola-track.jpg" },
+  { label: "Otomotif — Jalan Tol", category: "Gaya Hidup", path: "/images/editorial/otomotif-road.jpg" },
+  { label: "Edukasi — Perpustakaan", category: "Gaya Hidup", path: "/images/editorial/edukasi-library.jpg" },
+  { label: "Lifestyle — Kesehatan", category: "Gaya Hidup", path: "/images/editorial/lifestyle-health.jpg" },
+  { label: "Food — Kopi Nusantara", category: "Gaya Hidup", path: "/images/editorial/food-coffee.jpg" },
+  { label: "Travel — Pegunungan", category: "Gaya Hidup", path: "/images/editorial/travel-mountain.jpg" },
+  { label: "Homey — Interior Rumah", category: "Gaya Hidup", path: "/images/editorial/homey-interior.jpg" },
+  { label: "Lestari — Alam Hijau", category: "Gaya Hidup", path: "/images/editorial/lestari-green.jpg" },
+  { label: "Kolom — Meja Redaksi", category: "Opini", path: "/images/editorial/kolom-desk.jpg" },
+  { label: "Hype — Panggung Musik", category: "Hiburan", path: "/images/editorial/hype-stage.jpg" },
+  { label: "Event — Forum & Seminar", category: "Media", path: "/images/editorial/event-crowd.jpg" },
+  { label: "Podcast — Studio Siaran", category: "Media", path: "/images/editorial/podcast-studio.jpg" },
+  { label: "Klip Vertikal 1", category: "Klip", path: "/images/editorial/clip-vertical-1.jpg" },
+  { label: "Klip Vertikal 2", category: "Klip", path: "/images/editorial/clip-vertical-2.jpg" },
+  { label: "Klip Vertikal 3", category: "Klip", path: "/images/editorial/clip-vertical-3.jpg" },
+  { label: "Klip Vertikal 4", category: "Klip", path: "/images/editorial/clip-vertical-4.jpg" },
+  { label: "Klip Vertikal 5", category: "Klip", path: "/images/editorial/clip-vertical-5.jpg" },
+  { label: "Klip Vertikal 6", category: "Klip", path: "/images/editorial/clip-vertical-6.jpg" },
+];
+
