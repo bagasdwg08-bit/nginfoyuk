@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import { BillboardAd } from "@/components/layout/BillboardAd";
 import { IndeksClientView } from "@/components/pages/IndeksClientView";
+import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   SidebarAdSlot,
   TerpopulerWidget,
@@ -21,7 +22,7 @@ export default function IndeksPage() {
       <BillboardAd />
       <div className="warta-container py-5">
         <div className="warta-main-grid">
-          <Suspense fallback={<div className="py-10 text-xs text-ink-2">Memuat indeks...</div>}>
+          <Suspense fallback={<NginfoyukLoadingScreen fullscreen={false} label="Memuat indeks berita…" />}>
             <IndeksClientView articles={articles} channels={filterChannels} />
           </Suspense>
 

@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BillboardAd } from "@/components/layout/BillboardAd";
 import { GaleriAlbumLightboxClient } from "@/components/pages/GaleriClientView";
+import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   SidebarAdSlot,
   TerpopulerWidget,
@@ -37,7 +38,7 @@ export default function GaleriDetailPage({
   return (
     <div className="bg-paper text-ink">
       <BillboardAd />
-      <Suspense fallback={<div className="warta-container py-12 text-xs text-ink-2">Memuat album foto...</div>}>
+      <Suspense fallback={<div className="warta-container py-12"><NginfoyukLoadingScreen fullscreen={false} label="Memuat album foto…" /></div>}>
         <GaleriDetailContent params={params} />
       </Suspense>
     </div>

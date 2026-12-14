@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import { BillboardAd } from "@/components/layout/BillboardAd";
 import { ArticleListCard } from "@/components/home/ArticleListCard";
+import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   SidebarAdSlot,
   TerpopulerWidget,
@@ -53,7 +54,7 @@ export default function TopikPage({
   return (
     <div className="bg-paper text-ink">
       <BillboardAd />
-      <Suspense fallback={<div className="warta-container py-12 text-xs text-ink-2">Memuat topik pilihan...</div>}>
+      <Suspense fallback={<div className="warta-container py-12"><NginfoyukLoadingScreen fullscreen={false} label="Memuat topik pilihan…" /></div>}>
         <TopikContent params={params} />
       </Suspense>
     </div>

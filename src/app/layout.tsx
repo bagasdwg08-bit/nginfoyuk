@@ -5,6 +5,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { HeaderAndNav } from "@/components/layout/ChannelNav";
 import { Footer, GlobalModals, StickyBottomAd } from "@/components/layout/Footer";
+import { RouteTransitionLoader } from "@/components/layout/RouteTransitionLoader";
 
 const radioCanada = Radio_Canada({
   subsets: ["latin"],
@@ -33,6 +34,9 @@ export default function RootLayout({
     <html lang="id" className={`${radioCanada.variable} ${radioCanadaBig.variable}`}>
       <body suppressHydrationWarning className="theme-light min-h-screen flex flex-col">
         <ThemeProvider>
+          <Suspense fallback={null}>
+            <RouteTransitionLoader />
+          </Suspense>
           <Suspense fallback={<div className="h-[104px] w-full bg-masthead" />}>
             <HeaderAndNav />
           </Suspense>

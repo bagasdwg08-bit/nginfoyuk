@@ -8,6 +8,7 @@ import {
 } from "@/lib/news-service";
 import { BillboardAd } from "@/components/layout/BillboardAd";
 import { ChannelClientView } from "@/components/pages/ChannelClientView";
+import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   MostCommentedWidget,
   SidebarAdSlot,
@@ -49,7 +50,7 @@ export default function KanalPage({
   return (
     <div className="bg-paper text-ink">
       <BillboardAd />
-      <Suspense fallback={<div className="warta-container py-12 text-xs text-ink-2">Memuat kanal berita...</div>}>
+      <Suspense fallback={<div className="warta-container py-12"><NginfoyukLoadingScreen fullscreen={false} label="Memuat kanal berita…" /></div>}>
         <KanalContent params={params} />
       </Suspense>
     </div>

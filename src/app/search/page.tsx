@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import { BillboardAd } from "@/components/layout/BillboardAd";
 import { SearchClientView } from "@/components/pages/SearchClientView";
+import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   SidebarAdSlot,
   TerpopulerWidget,
@@ -26,7 +27,7 @@ export default function SearchPage() {
         </div>
 
         <div className="warta-main-grid">
-          <Suspense fallback={<div className="py-10 text-xs text-ink-2">Memuat pencarian...</div>}>
+          <Suspense fallback={<NginfoyukLoadingScreen fullscreen={false} label="Memuat pencarian…" />}>
             <SearchClientView
               allArticles={articles}
               allVideos={VIDEO_ITEMS}

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Play } from "lucide-react";
 import { BillboardAd } from "@/components/layout/BillboardAd";
 import { ArticleDetailClient } from "@/components/article/ArticleDetailClient";
+import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   SidebarAdSlot,
   TerpopulerWidget,
@@ -94,7 +95,7 @@ export default function ArticleDetailPage({
   return (
     <div className="bg-paper text-ink">
       <BillboardAd />
-      <Suspense fallback={<div className="warta-container py-12 text-xs text-ink-2">Memuat artikel lengkap...</div>}>
+      <Suspense fallback={<div className="warta-container py-12"><NginfoyukLoadingScreen fullscreen={false} label="Memuat artikel lengkap…" /></div>}>
         <ArticleContent params={params} />
       </Suspense>
     </div>

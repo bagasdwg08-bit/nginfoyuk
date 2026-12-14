@@ -2,6 +2,7 @@ import React, { Suspense } from "react";
 import Link from "next/link";
 import { BillboardAd } from "@/components/layout/BillboardAd";
 import { ArticleListCard } from "@/components/home/ArticleListCard";
+import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
 import {
   SidebarAdSlot,
   TerpopulerWidget,
@@ -56,7 +57,7 @@ export default function TagPage({
   return (
     <div className="bg-paper text-ink">
       <BillboardAd />
-      <Suspense fallback={<div className="warta-container py-12 text-xs text-ink-2">Memuat arsip tag...</div>}>
+      <Suspense fallback={<div className="warta-container py-12"><NginfoyukLoadingScreen fullscreen={false} label="Memuat arsip tag…" /></div>}>
         <TagContent params={params} />
       </Suspense>
     </div>

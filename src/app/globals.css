@@ -101,3 +101,27 @@
 .field-banner-bg {
   background-color: var(--color-field);
 }
+
+@keyframes nginfoyuk-load-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(65%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.nginfoyuk-loader-bar {
+  animation: nginfoyuk-load-sweep 1.1s var(--ease-in-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nginfoyuk-loader-bar {
+    animation: none;
+    transform: translateX(0);
+    width: 100%;
+  }
+}
