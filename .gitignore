@@ -40,5 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# internal design tooling (not part of the published site)
+# internal design tooling & runtime cms overrides
 /.hallmark/
+/.data/

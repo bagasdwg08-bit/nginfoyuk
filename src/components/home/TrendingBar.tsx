@@ -3,9 +3,10 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 import { ChevronRight, TrendingUp } from "lucide-react";
-import { TRENDING_TAGS } from "@/data/channels";
+import { useCms } from "@/components/CmsContext";
 
 export function TrendingBar() {
+  const { trendingTags } = useCms();
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   const handleScrollRight = () => {
@@ -25,7 +26,7 @@ export function TrendingBar() {
           ref={scrollerRef}
           className="no-scrollbar flex flex-1 items-center gap-3 overflow-x-auto whitespace-nowrap text-xs"
         >
-          {TRENDING_TAGS.map((tag, idx) => (
+          {trendingTags.map((tag, idx) => (
             <Link
               key={tag.slug}
               href={`/tag/${tag.slug}`}

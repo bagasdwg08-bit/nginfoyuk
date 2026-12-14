@@ -3,11 +3,13 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Award, CheckCircle2, Mail, QrCode, Smartphone, X } from "lucide-react";
+import { useCms } from "@/components/CmsContext";
 import { useTheme } from "@/components/ThemeProvider";
 import photoCredits from "@/data/photo-credits.json";
 
 export function Footer() {
   const { setNewsletterModalOpen, setPlusModalOpen } = useTheme();
+  const { siteConfig } = useCms();
 
   return (
     <footer className="mt-10 w-full bg-masthead text-masthead-ink border-t border-masthead-rule">
@@ -19,8 +21,8 @@ export function Footer() {
                 <span className="flex items-center rounded-ui bg-masthead-ink px-2.5 py-1.5 border border-masthead-rule w-fit">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/nginfoyuk-logo.png"
-                    alt="Nginfoyuk"
+                    src={siteConfig.logoUrl || "/images/nginfoyuk-logo.png"}
+                    alt={siteConfig.siteName}
                     width={154}
                     height={38}
                     className="h-8 w-auto object-contain"
@@ -28,7 +30,7 @@ export function Footer() {
                 </span>
               </Link>
               <p className="mt-1.5 text-xs text-masthead-muted">
-                Jernih melihat Nusantara
+                {siteConfig.tagline}
               </p>
               <p className="mt-3 text-xs leading-relaxed text-masthead-muted">
                 Portal berita independen yang menyajikan liputan cepat, terverifikasi, dan mendalam dari berbagai penjuru Nusantara dan dunia.
@@ -55,17 +57,17 @@ export function Footer() {
               <div className="space-y-1.5 text-xs">
                 <p className="font-bold text-masthead-ink flex items-center gap-1">
                   <Smartphone className="h-3.5 w-3.5 text-accent-2" aria-hidden="true" />
-                  <span>Unduh Aplikasi Nginfoyuk</span>
+                  <span>{siteConfig.appDownloadTitle}</span>
                 </p>
                 <p className="text-xs text-masthead-muted">
-                  Tersedia gratis di Google Play dan App Store untuk akses berita kilat.
+                  {siteConfig.appDownloadDescription}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 rounded-ui border border-masthead-rule bg-masthead-2 px-3 py-2 text-xs text-masthead-muted">
               <Award className="h-4 w-4 text-warning shrink-0" aria-hidden="true" />
-              <span>Terverifikasi Dewan Pers, Sertifikasi Jurnalisme Terpercaya 2026</span>
+              <span>{siteConfig.certificationText}</span>
             </div>
           </div>
 
@@ -132,7 +134,7 @@ export function Footer() {
               onClick={() => setPlusModalOpen(true)}
               className="min-h-[44px] w-full rounded-ui border border-masthead-rule bg-transparent py-2.5 font-medium text-masthead-ink hover:border-accent-2 whitespace-nowrap cursor-pointer"
             >
-              Keanggotaan Nginfoyuk+
+              Keanggotaan {siteConfig.membershipName}
             </button>
           </div>
         </div>
@@ -145,7 +147,9 @@ export function Footer() {
             <Link href="/indeks" className="hover:text-masthead-ink whitespace-nowrap">Hubungi Kami</Link>
             <Link href="/indeks" className="hover:text-masthead-ink whitespace-nowrap">Pasang Iklan</Link>
           </div>
-          <p>&copy; 2026 PT Nginfoyuk Digital Nusantara. Seluruh hak cipta dilindungi.</p>
+          <p>
+            &copy; {siteConfig.copyrightYear} {siteConfig.companyName}. Seluruh hak cipta dilindungi.
+          </p>
         </div>
 
         <div data-credits className="mt-4 border-t border-masthead-rule/60 pt-3 text-xs text-masthead-muted">
@@ -161,6 +165,7 @@ export function StickyBottomAd() {
   const [closed, setClosed] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const { setPlusModalOpen } = useTheme();
+  const { adConfig } = useCms();
 
   useEffect(() => {
     const onScroll = () => setRevealed(window.scrollY > 420);
@@ -169,17 +174,17 @@ export function StickyBottomAd() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  if (closed || !revealed) return null;
+  if (!adConfig.stickyBottomEnabled || closed || !revealed) return null;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-30 flex justify-center pointer-events-none px-2 pb-1">
       <div className="pointer-events-auto relative flex w-full max-w-[970px] items-center justify-between gap-3 rounded-t-card border border-b-0 border-masthead-rule bg-masthead-2 px-4 py-2 text-xs text-masthead-ink">
         <div className="flex items-center gap-3 overflow-hidden">
           <span className="shrink-0 rounded-ui bg-warning px-2 py-0.5 text-xs font-bold text-masthead">
-            Promo
+            {adConfig.stickyBottomBadge}
           </span>
           <p className="truncate font-medium">
-            Baca bebas gangguan iklan dengan <strong className="text-accent-2">Nginfoyuk+</strong>: uji coba 30 hari sekarang.
+            {adConfig.stickyBottomText}
           </p>
         </div>
 
@@ -189,7 +194,7 @@ export function StickyBottomAd() {
             onClick={() => setPlusModalOpen(true)}
             className="min-h-[44px] rounded-ui bg-mark px-3.5 py-2 text-xs font-bold text-mark-ink hover:opacity-90 whitespace-nowrap cursor-pointer"
           >
-            Aktifkan
+            {adConfig.stickyBottomCta}
           </button>
           <button
             type="button"

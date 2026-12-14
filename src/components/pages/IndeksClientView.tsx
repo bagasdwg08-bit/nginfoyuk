@@ -4,7 +4,7 @@ import React, { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Article, ChannelDefinition } from "@/types/news";
 import { ArticleListCard } from "@/components/home/ArticleListCard";
-import { matchesChannel } from "@/lib/news-service";
+import { matchesChannel } from "@/lib/format";
 
 export function IndeksClientView({
   articles,

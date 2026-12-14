@@ -26,7 +26,7 @@ import {
 import { Article, ArticleBlock, ArticleComment } from "@/types/news";
 import { EditorialImage } from "@/components/ui/EditorialImage";
 import { useIsHydrated, useTheme } from "@/components/ThemeProvider";
-import { slugifyTag } from "@/lib/news-service";
+import { slugifyTag } from "@/lib/format";
 import { ArticleListCard } from "@/components/home/ArticleListCard";
 
 interface ArticleDetailClientProps {

@@ -32,6 +32,7 @@ import {
 } from "@/types/news";
 import { EditorialImage } from "@/components/ui/EditorialImage";
 import { ArticleListCard } from "@/components/home/ArticleListCard";
+import { useCms } from "@/components/CmsContext";
 import { useTheme } from "@/components/ThemeProvider";
 import { truncateText } from "@/lib/format";
 
@@ -765,6 +766,7 @@ export function EventStoreSection({
   products: StoreProduct[];
 }) {
   const { setNewsletterModalOpen } = useTheme();
+  const { siteConfig, adConfig } = useCms();
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
 
   return (
@@ -818,7 +820,7 @@ export function EventStoreSection({
         <div className="section-heading-rule">
           <h2 className="section-heading-title flex items-center gap-1.5">
             <ShoppingCart className="h-4 w-4 text-mark" aria-hidden="true" />
-            <span>Katalog Pilihan Pembaca</span>
+            <span>{siteConfig.storeTitle}</span>
           </h2>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
@@ -867,13 +869,13 @@ export function EventStoreSection({
         <div className="text-field-ink">
           <div className="flex items-center gap-1.5 text-xs font-bold text-masthead-ink/90">
             <Mail className="h-4 w-4" aria-hidden="true" />
-            <span>Nginfoyuk Brief Newsletter</span>
+            <span>{adConfig.newsletterLabel}</span>
           </div>
           <h3 className="mt-1 text-lg font-bold text-field-ink">
-            Ringkasan Pagi Pukul 06.30 WIB dari Meja Redaksi Nginfoyuk
+            {adConfig.newsletterTitle}
           </h3>
           <p className="mt-0.5 text-xs text-masthead-ink/90">
-            Lima topik kebijakan, pasar, dan laporan lapangan pilihan sebelum jam kerja dimulai.
+            {adConfig.newsletterDesc}
           </p>
         </div>
         <button
@@ -881,7 +883,7 @@ export function EventStoreSection({
           onClick={() => setNewsletterModalOpen(true)}
           className="min-h-[44px] shrink-0 rounded-ui bg-masthead-ink px-5 py-2.5 text-xs font-bold text-masthead hover:opacity-90 whitespace-nowrap cursor-pointer"
         >
-          Daftar newsletter
+          {adConfig.newsletterCta}
         </button>
       </section>
 

@@ -4,15 +4,14 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Menu } from "lucide-react";
-import {
-  getChannelBySlug,
-  OVERFLOW_NAV_CHANNELS,
-  PRIMARY_NAV_CHANNELS,
-} from "@/data/channels";
+import { useCms } from "@/components/CmsContext";
 import { Header } from "@/components/layout/Header";
 
 export function HeaderAndNav() {
   const pathname = usePathname();
+  const { channels } = useCms();
+  const primaryChannels = channels.filter((c) => c.inPrimaryNav);
+  const overflowChannels = channels.filter((c) => !c.inPrimaryNav);
   const [lainnyaOpen, setLainnyaOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const lainnyaRef = useRef<HTMLDivElement>(null);
@@ -35,7 +34,9 @@ export function HeaderAndNav() {
   } else if (pathname.startsWith("/galeri")) {
     activeChannelSlug = "galeri";
   }
-  const activeChannel = activeChannelSlug ? getChannelBySlug(activeChannelSlug) : null;
+  const activeChannel = activeChannelSlug
+    ? channels.find((c) => c.slug === activeChannelSlug) ?? null
+    : null;
 
   return (
     <div className="sticky top-0 z-40 w-full">
@@ -50,7 +51,7 @@ export function HeaderAndNav() {
       >
         <div className="warta-container relative flex h-[40px] items-center justify-between">
           <ul className="no-scrollbar flex flex-1 items-center gap-0.5 overflow-x-auto pr-2 text-xs font-bold">
-            {PRIMARY_NAV_CHANNELS.map((ch) => {
+            {primaryChannels.map((ch) => {
               const isCurrent =
                 pathname === ch.href ||
                 (ch.slug !== "video" && pathname.startsWith(`/kanal/${ch.slug}`));
@@ -111,7 +112,7 @@ export function HeaderAndNav() {
                   Semua kanal dan direktori
                 </p>
                 <div className="grid grid-cols-2 gap-1">
-                  {OVERFLOW_NAV_CHANNELS.map((ch) => (
+                  {overflowChannels.map((ch) => (
                     <Link
                       key={ch.slug}
                       href={ch.href}
@@ -172,7 +173,7 @@ export function HeaderAndNav() {
       {mobileMenuOpen ? (
         <div className="border-b border-masthead-rule bg-masthead-2 p-4 text-masthead-ink lg:hidden">
           <div className="warta-container grid grid-cols-2 gap-2 text-xs font-bold">
-            {[...PRIMARY_NAV_CHANNELS, ...OVERFLOW_NAV_CHANNELS].map((ch) => (
+            {[...primaryChannels, ...overflowChannels].map((ch) => (
               <Link
                 key={`mob-${ch.slug}-${ch.name}`}
                 href={ch.href}

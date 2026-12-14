@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BookMarked, Flame, MessageSquare, Sparkles } from "lucide-react";
 import { Article, ArticleComment, TopicSummary } from "@/types/news";
 import { EditorialImage } from "@/components/ui/EditorialImage";
+import { useCms } from "@/components/CmsContext";
 import { useTheme } from "@/components/ThemeProvider";
 import { truncateText } from "@/lib/format";
 
@@ -16,6 +17,7 @@ export function SidebarAdSlot({
   tall?: boolean;
 }) {
   const { setPlusModalOpen } = useTheme();
+  const { adConfig } = useCms();
 
   return (
     <div
@@ -25,14 +27,10 @@ export function SidebarAdSlot({
     >
       <div className="my-2 text-field-ink">
         <h3 className="text-lg font-bold leading-snug text-field-ink">
-          {tall
-            ? "Arsip Surat Kabar Digital dan Riset Daerah"
-            : "Laporan Khusus Ekonomi dan Kebijakan Nginfoyuk+"}
+          {tall ? adConfig.sidebarArchiveTitle : adConfig.sidebarPrimaryTitle}
         </h3>
         <p className="mt-1.5 text-xs text-masthead-ink/90">
-          {tall
-            ? "Telusuri edisi cetak harian, data provinsi, dan dokumen parlemen terkurasi."
-            : "Edisi khusus tanpa banner iklan serta buletin analis pasar setiap pagi."}
+          {tall ? adConfig.sidebarArchiveDesc : adConfig.sidebarPrimaryDesc}
         </p>
       </div>
       <div className="space-y-2">
@@ -41,7 +39,7 @@ export function SidebarAdSlot({
           onClick={() => setPlusModalOpen(true)}
           className="min-h-[44px] w-full rounded-ui bg-masthead-ink py-2.5 text-xs font-bold text-masthead hover:opacity-90 whitespace-nowrap cursor-pointer"
         >
-          Pelajari paket pembaca
+          {tall ? adConfig.sidebarArchiveCta : adConfig.sidebarPrimaryCta}
         </button>
         <span className="block text-right text-xs text-masthead-ink/85">
           Slot Iklan {sizeLabel}
@@ -211,21 +209,22 @@ export function LatestCommentsWidget({ comments }: { comments: ArticleComment[] 
 
 export function HarianPremiumCard() {
   const { setPlusModalOpen } = useTheme();
+  const { adConfig } = useCms();
   return (
     <section className="rounded-ui border border-rule bg-paper p-4">
       <div className="flex items-center gap-2 text-xs font-bold text-accent">
         <Sparkles className="h-4 w-4" aria-hidden="true" />
-        <span>Nginfoyuk Harian Premium</span>
+        <span>{adConfig.harianPremiumTitle}</span>
       </div>
       <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
-        Dapatkan akses ke edisi surat kabar digital harian, jurnalisme data, dan ulasan kebijakan mendalam setiap pagi.
+        {adConfig.harianPremiumDesc}
       </p>
       <button
         type="button"
         onClick={() => setPlusModalOpen(true)}
         className="mt-3 min-h-[44px] w-full rounded-ui bg-accent py-2.5 text-xs font-bold text-accent-ink hover:opacity-90 whitespace-nowrap cursor-pointer"
       >
-        Lihat edisi hari ini
+        {adConfig.harianPremiumCta}
       </button>
     </section>
   );

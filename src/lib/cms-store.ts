@@ -1,0 +1,422 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { ARTICLES, COLUMNISTS } from "@/data/articles";
+import { CHANNELS, TOPICS, TRENDING_TAGS } from "@/data/channels";
+import {
+  EVENT_ITEMS,
+  GALLERY_ALBUMS,
+  KOMIK_ITEMS,
+  PODCAST_EPISODES,
+  SHORT_CLIPS,
+  STORE_PRODUCTS,
+  VIDEO_ITEMS,
+} from "@/data/media";
+import {
+  GOLD_TICKER,
+  LIVE_MATCHES,
+  LIVING_CITIES,
+  NEWS_UPDATE_ISSUES,
+  TRAFFIC_INCIDENTS,
+} from "@/data/widgets";
+import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
+import {
+  AdAndBannerConfig,
+  CmsSnapshot,
+  SiteIdentityConfig,
+  TrendingTagItem,
+} from "@/types/cms";
+import {
+  Article,
+  ChannelDefinition,
+  CityLivingData,
+  EventItem,
+  GalleryAlbum,
+  GoldTickerData,
+  KomikItem,
+  LiveMatchData,
+  NewsBriefIssue,
+  PodcastEpisode,
+  ShortClipItem,
+  StoreProduct,
+  TopicSummary,
+  TrafficIncident,
+  VideoItem,
+} from "@/types/news";
+
+function createDefaultSnapshot(): CmsSnapshot {
+  return {
+    updatedAt: new Date().toISOString(),
+    siteConfig: structuredClone(DEFAULT_SITE_CONFIG),
+    adConfig: structuredClone(DEFAULT_AD_CONFIG),
+    articles: structuredClone(ARTICLES),
+    columnists: structuredClone(COLUMNISTS),
+    channels: structuredClone(CHANNELS),
+    trendingTags: structuredClone(TRENDING_TAGS),
+    topics: structuredClone(TOPICS),
+    shortClips: structuredClone(SHORT_CLIPS),
+    videos: structuredClone(VIDEO_ITEMS),
+    podcasts: structuredClone(PODCAST_EPISODES),
+    komik: structuredClone(KOMIK_ITEMS),
+    galleries: structuredClone(GALLERY_ALBUMS),
+    events: structuredClone(EVENT_ITEMS),
+    products: structuredClone(STORE_PRODUCTS),
+    livingCities: structuredClone(LIVING_CITIES),
+    goldTicker: structuredClone(GOLD_TICKER),
+    liveMatches: structuredClone(LIVE_MATCHES),
+    trafficIncidents: structuredClone(TRAFFIC_INCIDENTS),
+    newsUpdateIssues: structuredClone(NEWS_UPDATE_ISSUES),
+  };
+}
+
+declare global {
+  var __nginfoyukCmsStore: CmsSnapshot | undefined;
+}
+
+function getStoragePaths(): string[] {
+  return [
+    path.join(process.cwd(), ".data", "nginfoyuk-cms.json"),
+    path.join(os.tmpdir(), "nginfoyuk-cms.json"),
+  ];
+}
+
+function loadPersistedSnapshot(): CmsSnapshot {
+  for (const filePath of getStoragePaths()) {
+    try {
+      if (fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
+        const raw = fs.readFileSync(/*turbopackIgnore: true*/ filePath, "utf8");
+        const parsed = JSON.parse(raw) as Partial<CmsSnapshot>;
+        const base = createDefaultSnapshot();
+        return {
+          ...base,
+          ...parsed,
+          siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
+          adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
+        };
+      }
+    } catch {
+      // fall through to next storage path or defaults
+    }
+  }
+  return createDefaultSnapshot();
+}
+
+function persistSnapshot(snapshot: CmsSnapshot): void {
+  snapshot.updatedAt = new Date().toISOString();
+  const json = JSON.stringify(snapshot, null, 2);
+  for (const filePath of getStoragePaths()) {
+    try {
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, json, "utf8");
+      return;
+    } catch {
+      // try /tmp when project directory is read-only (e.g. serverless Vercel)
+    }
+  }
+}
+
+export function getCmsSnapshot(): CmsSnapshot {
+  if (!globalThis.__nginfoyukCmsStore) {
+    globalThis.__nginfoyukCmsStore = loadPersistedSnapshot();
+  }
+  return globalThis.__nginfoyukCmsStore;
+}
+
+export function isSafeAppUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+export function cleanText(value: unknown, maxLen: number, fallback = ""): string {
+  if (typeof value !== "string") return fallback;
+  return value.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, maxLen) || fallback;
+}
+
+export function updateSiteAndAdConfig(patch: {
+  siteConfig?: Partial<SiteIdentityConfig>;
+  adConfig?: Partial<AdAndBannerConfig>;
+}): CmsSnapshot {
+  const store = getCmsSnapshot();
+  if (patch.siteConfig) {
+    const s = patch.siteConfig;
+    if (s.siteName !== undefined) store.siteConfig.siteName = cleanText(s.siteName, 40, store.siteConfig.siteName);
+    if (s.tagline !== undefined) store.siteConfig.tagline = cleanText(s.tagline, 80, store.siteConfig.tagline);
+    if (s.siteTitle !== undefined) store.siteConfig.siteTitle = cleanText(s.siteTitle, 140, store.siteConfig.siteTitle);
+    if (s.siteDescription !== undefined) store.siteConfig.siteDescription = cleanText(s.siteDescription, 280, store.siteConfig.siteDescription);
+    if (s.logoUrl !== undefined && isSafeAppUrl(s.logoUrl)) store.siteConfig.logoUrl = s.logoUrl.trim();
+    if (s.companyName !== undefined) store.siteConfig.companyName = cleanText(s.companyName, 80, store.siteConfig.companyName);
+    if (s.copyrightYear !== undefined) store.siteConfig.copyrightYear = cleanText(s.copyrightYear, 12, store.siteConfig.copyrightYear);
+    if (s.certificationText !== undefined) store.siteConfig.certificationText = cleanText(s.certificationText, 120, store.siteConfig.certificationText);
+    if (s.membershipName !== undefined) store.siteConfig.membershipName = cleanText(s.membershipName, 40, store.siteConfig.membershipName);
+    if (s.appDownloadTitle !== undefined) store.siteConfig.appDownloadTitle = cleanText(s.appDownloadTitle, 80, store.siteConfig.appDownloadTitle);
+    if (s.appDownloadDescription !== undefined) store.siteConfig.appDownloadDescription = cleanText(s.appDownloadDescription, 180, store.siteConfig.appDownloadDescription);
+    if (s.storeTitle !== undefined) store.siteConfig.storeTitle = cleanText(s.storeTitle, 60, store.siteConfig.storeTitle);
+  }
+  if (patch.adConfig) {
+    const a = patch.adConfig;
+    if (typeof a.billboardEnabled === "boolean") store.adConfig.billboardEnabled = a.billboardEnabled;
+    if (a.billboardTitle !== undefined) store.adConfig.billboardTitle = cleanText(a.billboardTitle, 120, store.adConfig.billboardTitle);
+    if (a.billboardSubtitle !== undefined) store.adConfig.billboardSubtitle = cleanText(a.billboardSubtitle, 200, store.adConfig.billboardSubtitle);
+    if (a.billboardBadge !== undefined) store.adConfig.billboardBadge = cleanText(a.billboardBadge, 40, store.adConfig.billboardBadge);
+    if (a.billboardCtaLabel !== undefined) store.adConfig.billboardCtaLabel = cleanText(a.billboardCtaLabel, 40, store.adConfig.billboardCtaLabel);
+    if (typeof a.promoStripEnabled === "boolean") store.adConfig.promoStripEnabled = a.promoStripEnabled;
+    if (a.promoStripBadge !== undefined) store.adConfig.promoStripBadge = cleanText(a.promoStripBadge, 30, store.adConfig.promoStripBadge);
+    if (a.promoStripText !== undefined) store.adConfig.promoStripText = cleanText(a.promoStripText, 160, store.adConfig.promoStripText);
+    if (a.promoStripHref !== undefined && isSafeAppUrl(a.promoStripHref)) store.adConfig.promoStripHref = a.promoStripHref.trim();
+    if (a.sidebarPrimaryTitle !== undefined) store.adConfig.sidebarPrimaryTitle = cleanText(a.sidebarPrimaryTitle, 100, store.adConfig.sidebarPrimaryTitle);
+    if (a.sidebarPrimaryDesc !== undefined) store.adConfig.sidebarPrimaryDesc = cleanText(a.sidebarPrimaryDesc, 180, store.adConfig.sidebarPrimaryDesc);
+    if (a.sidebarPrimaryCta !== undefined) store.adConfig.sidebarPrimaryCta = cleanText(a.sidebarPrimaryCta, 40, store.adConfig.sidebarPrimaryCta);
+    if (a.sidebarArchiveTitle !== undefined) store.adConfig.sidebarArchiveTitle = cleanText(a.sidebarArchiveTitle, 100, store.adConfig.sidebarArchiveTitle);
+    if (a.sidebarArchiveDesc !== undefined) store.adConfig.sidebarArchiveDesc = cleanText(a.sidebarArchiveDesc, 180, store.adConfig.sidebarArchiveDesc);
+    if (a.sidebarArchiveCta !== undefined) store.adConfig.sidebarArchiveCta = cleanText(a.sidebarArchiveCta, 40, store.adConfig.sidebarArchiveCta);
+    if (a.harianPremiumTitle !== undefined) store.adConfig.harianPremiumTitle = cleanText(a.harianPremiumTitle, 60, store.adConfig.harianPremiumTitle);
+    if (a.harianPremiumDesc !== undefined) store.adConfig.harianPremiumDesc = cleanText(a.harianPremiumDesc, 200, store.adConfig.harianPremiumDesc);
+    if (a.harianPremiumCta !== undefined) store.adConfig.harianPremiumCta = cleanText(a.harianPremiumCta, 40, store.adConfig.harianPremiumCta);
+    if (a.newsletterLabel !== undefined) store.adConfig.newsletterLabel = cleanText(a.newsletterLabel, 60, store.adConfig.newsletterLabel);
+    if (a.newsletterTitle !== undefined) store.adConfig.newsletterTitle = cleanText(a.newsletterTitle, 120, store.adConfig.newsletterTitle);
+    if (a.newsletterDesc !== undefined) store.adConfig.newsletterDesc = cleanText(a.newsletterDesc, 200, store.adConfig.newsletterDesc);
+    if (a.newsletterCta !== undefined) store.adConfig.newsletterCta = cleanText(a.newsletterCta, 40, store.adConfig.newsletterCta);
+    if (typeof a.stickyBottomEnabled === "boolean") store.adConfig.stickyBottomEnabled = a.stickyBottomEnabled;
+    if (a.stickyBottomBadge !== undefined) store.adConfig.stickyBottomBadge = cleanText(a.stickyBottomBadge, 24, store.adConfig.stickyBottomBadge);
+    if (a.stickyBottomText !== undefined) store.adConfig.stickyBottomText = cleanText(a.stickyBottomText, 140, store.adConfig.stickyBottomText);
+    if (a.stickyBottomBrand !== undefined) store.adConfig.stickyBottomBrand = cleanText(a.stickyBottomBrand, 40, store.adConfig.stickyBottomBrand);
+    if (a.stickyBottomCta !== undefined) store.adConfig.stickyBottomCta = cleanText(a.stickyBottomCta, 32, store.adConfig.stickyBottomCta);
+  }
+  persistSnapshot(store);
+  return store;
+}
+
+export function upsertArticleInStore(input: Partial<Article> & { title: string }): Article {
+  const store = getCmsSnapshot();
+  const id = cleanText(input.id, 64) || String(Date.now()).slice(-6);
+  const title = cleanText(input.title, 180, "Artikel Baru Nginfoyuk");
+  const slug =
+    cleanText(input.slug, 140) ||
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+
+  const existingIdx = store.articles.findIndex((a) => a.id === id);
+  const existing = existingIdx >= 0 ? store.articles[existingIdx] : undefined;
+
+  const channelSlug = cleanText(input.channelSlug, 40, existing?.channelSlug ?? "nasional");
+  const matchedChannel = store.channels.find((c) => c.slug === channelSlug);
+  const channelName =
+    cleanText(input.channelName, 40) || matchedChannel?.name || existing?.channelName || "Nasional";
+
+  const now = new Date();
+  const year = existing?.year ?? String(now.getFullYear());
+  const month = existing?.month ?? String(now.getMonth() + 1).padStart(2, "0");
+  const day = existing?.day ?? String(now.getDate()).padStart(2, "0");
+
+  const nextArticle: Article = {
+    id,
+    slug,
+    title,
+    excerpt: cleanText(input.excerpt, 360, existing?.excerpt ?? title),
+    channelSlug,
+    channelName,
+    subChannel: cleanText(input.subChannel, 60) || existing?.subChannel,
+    publishedAt: input.publishedAt ?? existing?.publishedAt ?? now.toISOString(),
+    publishedLabel: cleanText(input.publishedLabel, 60) || existing?.publishedLabel || `${day}/${month}/${year}, 09:00 WIB`,
+    relativeTime: cleanText(input.relativeTime, 40) || existing?.relativeTime || "Baru saja",
+    readMinutes: Math.max(1, Math.min(45, Number(input.readMinutes ?? existing?.readMinutes ?? 3))),
+    url: `/read/${year}/${month}/${day}/${id}/${slug}`,
+    year,
+    month,
+    day,
+    coverImage:
+      input.coverImage && isSafeAppUrl(input.coverImage)
+        ? input.coverImage.trim()
+        : existing?.coverImage ?? "/images/editorial/nasional-transit.jpg",
+    coverCaption: cleanText(input.coverCaption, 240, existing?.coverCaption ?? title),
+    coverCredit: cleanText(input.coverCredit, 120, existing?.coverCredit ?? "Nginfoyuk / Redaksi"),
+    photos: input.photos ?? existing?.photos,
+    author: input.author ?? existing?.author ?? {
+      id: "auth-redaksi",
+      name: "Meja Redaksi Nginfoyuk",
+      initials: "MR",
+      role: "Jurnalis Redaksi",
+      bio: "Tim liputan harian desk redaksi Nginfoyuk.",
+      avatarHue: 220,
+    },
+    editorName: cleanText(input.editorName, 80, existing?.editorName ?? "Editor Nginfoyuk"),
+    tags:
+      Array.isArray(input.tags) && input.tags.length > 0
+        ? input.tags.map((t) => cleanText(t, 40)).filter(Boolean).slice(0, 8)
+        : existing?.tags ?? [channelName, "Nginfoyuk"],
+    topicSlug: input.topicSlug ?? existing?.topicSlug,
+    topicTitle: input.topicTitle ?? existing?.topicTitle,
+    isHeadline: typeof input.isHeadline === "boolean" ? input.isHeadline : Boolean(existing?.isHeadline),
+    isSorotan: typeof input.isSorotan === "boolean" ? input.isSorotan : Boolean(existing?.isSorotan),
+    isPremium: typeof input.isPremium === "boolean" ? input.isPremium : Boolean(existing?.isPremium),
+    isKilas: typeof input.isKilas === "boolean" ? input.isKilas : Boolean(existing?.isKilas),
+    kilasSponsor: cleanText(input.kilasSponsor, 60) || existing?.kilasSponsor,
+    isHoaxCheck: typeof input.isHoaxCheck === "boolean" ? input.isHoaxCheck : Boolean(existing?.isHoaxCheck),
+    hoaxVerdict: input.hoaxVerdict ?? existing?.hoaxVerdict,
+    views: Math.max(0, Number(input.views ?? existing?.views ?? 1250)),
+    likes: Math.max(0, Number(input.likes ?? existing?.likes ?? 24)),
+    commentCount: Math.max(0, Number(input.commentCount ?? existing?.commentCount ?? 0)),
+    recommendedGroup: input.recommendedGroup ?? existing?.recommendedGroup ?? "untukmu",
+    pages:
+      Array.isArray(input.pages) && input.pages.length > 0
+        ? input.pages
+        : existing?.pages ?? [
+            [
+              {
+                type: "paragraph",
+                text: `JAKARTA, Nginfoyuk – ${cleanText(input.excerpt, 360, title)}`,
+              },
+            ],
+          ],
+  };
+
+  if (existingIdx >= 0) {
+    store.articles[existingIdx] = nextArticle;
+  } else {
+    store.articles.unshift(nextArticle);
+  }
+  persistSnapshot(store);
+  return nextArticle;
+}
+
+export function deleteArticleFromStore(id: string): boolean {
+  const store = getCmsSnapshot();
+  const prevLen = store.articles.length;
+  store.articles = store.articles.filter((a) => a.id !== id);
+  if (store.articles.length !== prevLen) {
+    persistSnapshot(store);
+    return true;
+  }
+  return false;
+}
+
+export function upsertChannelInStore(input: ChannelDefinition): ChannelDefinition {
+  const store = getCmsSnapshot();
+  const slug = cleanText(input.slug, 40)
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, "");
+  const cleanChannel: ChannelDefinition = {
+    slug: slug || `kanal-${Date.now().toString().slice(-4)}`,
+    name: cleanText(input.name, 40, "Kanal Baru"),
+    href: isSafeAppUrl(input.href) ? input.href.trim() : `/kanal/${slug}`,
+    accentColor: cleanText(input.accentColor, 60, "var(--color-accent)"),
+    badgeText: cleanText(input.badgeText, 20) || undefined,
+    inPrimaryNav: Boolean(input.inPrimaryNav),
+    inOverflowMenu: Boolean(input.inOverflowMenu),
+    description: cleanText(input.description, 200, "Liputan terkini kanal Nginfoyuk."),
+    subChannels: Array.isArray(input.subChannels) ? input.subChannels.slice(0, 10) : [],
+  };
+
+  const idx = store.channels.findIndex((c) => c.slug === cleanChannel.slug);
+  if (idx >= 0) {
+    store.channels[idx] = cleanChannel;
+  } else {
+    store.channels.push(cleanChannel);
+  }
+  persistSnapshot(store);
+  return cleanChannel;
+}
+
+export function deleteChannelFromStore(slug: string): boolean {
+  const store = getCmsSnapshot();
+  const prevLen = store.channels.length;
+  store.channels = store.channels.filter((c) => c.slug !== slug);
+  if (store.channels.length !== prevLen) {
+    persistSnapshot(store);
+    return true;
+  }
+  return false;
+}
+
+export function updateTrendingAndTopics(payload: {
+  trendingTags?: TrendingTagItem[];
+  topics?: TopicSummary[];
+}): CmsSnapshot {
+  const store = getCmsSnapshot();
+  if (Array.isArray(payload.trendingTags)) {
+    store.trendingTags = payload.trendingTags
+      .map((t) => ({
+        label: cleanText(t.label, 50),
+        slug: cleanText(t.slug, 60)
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, "-"),
+      }))
+      .filter((t) => t.label && t.slug)
+      .slice(0, 20);
+  }
+  if (Array.isArray(payload.topics)) {
+    store.topics = payload.topics
+      .map((tp) => ({
+        slug: cleanText(tp.slug, 60),
+        title: cleanText(tp.title, 100),
+        subtitle: cleanText(tp.subtitle, 220),
+        articleCount: Math.max(1, Number(tp.articleCount) || 1),
+      }))
+      .filter((tp) => tp.slug && tp.title)
+      .slice(0, 12);
+  }
+  persistSnapshot(store);
+  return store;
+}
+
+export function updateMediaAndCommerce(payload: {
+  shortClips?: ShortClipItem[];
+  videos?: VideoItem[];
+  podcasts?: PodcastEpisode[];
+  komik?: KomikItem[];
+  galleries?: GalleryAlbum[];
+  events?: EventItem[];
+  products?: StoreProduct[];
+}): CmsSnapshot {
+  const store = getCmsSnapshot();
+  if (Array.isArray(payload.shortClips)) store.shortClips = payload.shortClips.slice(0, 24);
+  if (Array.isArray(payload.videos)) store.videos = payload.videos.slice(0, 24);
+  if (Array.isArray(payload.podcasts)) store.podcasts = payload.podcasts.slice(0, 24);
+  if (Array.isArray(payload.komik)) store.komik = payload.komik.slice(0, 24);
+  if (Array.isArray(payload.galleries)) store.galleries = payload.galleries.slice(0, 24);
+  if (Array.isArray(payload.events)) store.events = payload.events.slice(0, 24);
+  if (Array.isArray(payload.products)) store.products = payload.products.slice(0, 24);
+  persistSnapshot(store);
+  return store;
+}
+
+export function updateLivingAndBriefs(payload: {
+  goldTicker?: GoldTickerData;
+  livingCities?: CityLivingData[];
+  liveMatches?: LiveMatchData[];
+  trafficIncidents?: TrafficIncident[];
+  newsUpdateIssues?: NewsBriefIssue[];
+}): CmsSnapshot {
+  const store = getCmsSnapshot();
+  if (payload.goldTicker) store.goldTicker = payload.goldTicker;
+  if (Array.isArray(payload.livingCities) && payload.livingCities.length > 0) {
+    store.livingCities = payload.livingCities.slice(0, 15);
+  }
+  if (Array.isArray(payload.liveMatches) && payload.liveMatches.length > 0) {
+    store.liveMatches = payload.liveMatches.slice(0, 12);
+  }
+  if (Array.isArray(payload.trafficIncidents) && payload.trafficIncidents.length > 0) {
+    store.trafficIncidents = payload.trafficIncidents.slice(0, 12);
+  }
+  if (Array.isArray(payload.newsUpdateIssues) && payload.newsUpdateIssues.length > 0) {
+    store.newsUpdateIssues = payload.newsUpdateIssues.slice(0, 12);
+  }
+  persistSnapshot(store);
+  return store;
+}
+
+export function resetCmsToDefaults(): CmsSnapshot {
+  const fresh = createDefaultSnapshot();
+  globalThis.__nginfoyukCmsStore = fresh;
+  persistSnapshot(fresh);
+  return fresh;
+}

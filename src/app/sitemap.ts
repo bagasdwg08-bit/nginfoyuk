@@ -1,7 +1,5 @@
 import type { MetadataRoute } from "next";
-import { ARTICLES } from "@/data/articles";
-import { CHANNELS, TOPICS, TRENDING_TAGS } from "@/data/channels";
-import { GALLERY_ALBUMS } from "@/data/media";
+import { getCachedCms } from "@/lib/news-service";
 
 const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://nginfoyuk.vercel.app").replace(
   /\/$/,
@@ -10,7 +8,9 @@ const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://nginfoyuk.vercel.a
 
 const staticPaths = ["", "/indeks", "/video", "/galeri", "/activity", "/search"];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const cms = await getCachedCms();
+
   const staticEntries: MetadataRoute.Sitemap = staticPaths.map((path) => ({
     url: `${baseUrl}${path}`,
     changeFrequency: "daily",
@@ -19,9 +19,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const channelEntries: MetadataRoute.Sitemap = Array.from(
     new Set(
-      CHANNELS.map((channel) => channel.href).filter((href) =>
-        href.startsWith("/kanal/")
-      )
+      cms.channels
+        .map((channel) => channel.href)
+        .filter((href) => href.startsWith("/kanal/"))
     )
   ).map((path) => ({
     url: `${baseUrl}${path}`,
@@ -29,25 +29,25 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  const topicEntries: MetadataRoute.Sitemap = TOPICS.map((topic) => ({
+  const topicEntries: MetadataRoute.Sitemap = cms.topics.map((topic) => ({
     url: `${baseUrl}/topik/${topic.slug}`,
     changeFrequency: "weekly",
     priority: 0.6,
   }));
 
-  const tagEntries: MetadataRoute.Sitemap = TRENDING_TAGS.map((tag) => ({
+  const tagEntries: MetadataRoute.Sitemap = cms.trendingTags.map((tag) => ({
     url: `${baseUrl}/tag/${tag.slug}`,
     changeFrequency: "weekly",
     priority: 0.4,
   }));
 
-  const galleryEntries: MetadataRoute.Sitemap = GALLERY_ALBUMS.map((album) => ({
+  const galleryEntries: MetadataRoute.Sitemap = cms.galleries.map((album) => ({
     url: `${baseUrl}/galeri/${album.id}`,
     changeFrequency: "monthly",
     priority: 0.5,
   }));
 
-  const articleEntries: MetadataRoute.Sitemap = ARTICLES.map((article) => ({
+  const articleEntries: MetadataRoute.Sitemap = cms.articles.map((article) => ({
     url: `${baseUrl}${article.url}`,
     lastModified: new Date(article.publishedAt),
     changeFrequency: "weekly",

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useIsHydrated, useTheme } from "@/components/ThemeProvider";
+import { useCms } from "@/components/CmsContext";
 import { ThemeMode } from "@/types/news";
 
 interface SuggestPayload {
@@ -64,6 +65,7 @@ export function Header({
   const router = useRouter();
   const hydrated = useIsHydrated();
   const { mode, setMode, bookmarks, likes, setPlusModalOpen } = useTheme();
+  const { siteConfig } = useCms();
   const bookmarkCount = hydrated ? bookmarks.length : 0;
   const likeCount = hydrated ? likes.length : 0;
 
@@ -176,15 +178,15 @@ export function Header({
             <span className="flex items-center rounded-ui bg-masthead-ink px-2 py-1 border border-masthead-rule">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/nginfoyuk-logo.png"
-                alt="Nginfoyuk"
+                src={siteConfig.logoUrl || "/images/nginfoyuk-logo.png"}
+                alt={siteConfig.siteName}
                 width={130}
                 height={32}
                 className="h-6 md:h-7 w-auto object-contain"
               />
             </span>
             <span className="text-xs text-masthead-muted">
-              Jernih melihat Nusantara
+              {siteConfig.tagline}
             </span>
           </Link>
         </div>
@@ -336,7 +338,7 @@ export function Header({
             className="hidden sm:inline-flex items-center gap-1 rounded-ui bg-accent px-3.5 py-1.5 text-xs font-bold text-accent-ink whitespace-nowrap hover:opacity-90 cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Gabung Nginfoyuk+</span>
+            <span>Gabung {siteConfig.membershipName}</span>
           </button>
 
           <Link
