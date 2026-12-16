@@ -1,4 +1,4 @@
-import { get as getBlob } from "@vercel/blob";
+import { get as getBlob, head as headBlob } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminAssetById, syncCmsFromCloud } from "@/lib/cms-store";
 
@@ -13,7 +13,42 @@ export async function GET(
     return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
   }
 
+  const rangeHeader = req.headers.get("range");
+
   if (asset.blobPathname) {
+    const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+    if (token && rangeHeader) {
+      try {
+        const meta = await headBlob(asset.blobPathname);
+        const upstream = await fetch(meta.url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Range: rangeHeader,
+          },
+          cache: "no-store",
+        });
+        if (upstream.ok || upstream.status === 206) {
+          const headers = new Headers({
+            "Content-Type": asset.mimeType,
+            "Accept-Ranges": "bytes",
+            "Content-Disposition": `inline; filename="${asset.id}"`,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=31536000, immutable",
+          });
+          const contentRange = upstream.headers.get("content-range");
+          const contentLength = upstream.headers.get("content-length");
+          if (contentRange) headers.set("Content-Range", contentRange);
+          if (contentLength) headers.set("Content-Length", contentLength);
+          return new NextResponse(upstream.body, {
+            status: upstream.status,
+            headers,
+          });
+        }
+      } catch {
+        // Fall through to getBlob() full stream
+      }
+    }
+
     const blobRes = await getBlob(asset.blobPathname, { access: "private" });
     if (!blobRes || blobRes.statusCode !== 200 || !blobRes.stream) {
       return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
@@ -23,6 +58,7 @@ export async function GET(
       headers: {
         "Content-Type": asset.mimeType,
         "Content-Length": String(blobRes.blob.size),
+        "Accept-Ranges": "bytes",
         "Content-Disposition": `inline; filename="${asset.id}"`,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=31536000, immutable",
@@ -36,7 +72,6 @@ export async function GET(
 
   const buffer = Buffer.from(asset.dataBase64, "base64");
   const total = buffer.length;
-  const rangeHeader = req.headers.get("range");
 
   if (rangeHeader && rangeHeader.startsWith("bytes=")) {
     const [startRaw, endRaw] = rangeHeader.replace("bytes=", "").split("-");
