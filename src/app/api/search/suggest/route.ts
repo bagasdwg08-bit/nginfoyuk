@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  getCachedCms,
   getDynamicChannels,
   getDynamicTrendingTags,
   getSortedLatestArticles,
 } from "@/lib/news-service";
 
 export async function GET(req: NextRequest) {
+  await getCachedCms();
   const { searchParams } = new URL(req.url);
   const q = (searchParams.get("q") ?? "").trim().slice(0, 120).toLowerCase();
   const channels = getDynamicChannels();

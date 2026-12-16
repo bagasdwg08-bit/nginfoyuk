@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminAssetById } from "@/lib/cms-store";
+import { getAdminAssetById, syncCmsFromCloud } from "@/lib/cms-store";
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  await syncCmsFromCloud();
   const { id } = await context.params;
   const asset = getAdminAssetById(id);
   if (!asset) {

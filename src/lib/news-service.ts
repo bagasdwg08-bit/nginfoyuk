@@ -1,15 +1,25 @@
 import { cacheTag } from "next/cache";
-import { getCmsSnapshot } from "@/lib/cms-store";
+import {
+  getCmsSnapshot,
+  hydrateMemoryCmsSnapshot,
+  syncCmsFromCloud,
+} from "@/lib/cms-store";
 import { matchesChannel, slugifyTag } from "@/lib/format";
 import { CmsSnapshot } from "@/types/cms";
 import { Article, ChannelDefinition } from "@/types/news";
 
 export { matchesChannel, slugifyTag };
 
-export async function getCachedCms(): Promise<CmsSnapshot> {
+async function loadCachedCmsRaw(): Promise<CmsSnapshot> {
   "use cache";
   cacheTag("cms");
-  return getCmsSnapshot();
+  return syncCmsFromCloud();
+}
+
+export async function getCachedCms(): Promise<CmsSnapshot> {
+  const snapshot = await loadCachedCmsRaw();
+  hydrateMemoryCmsSnapshot(snapshot);
+  return snapshot;
 }
 
 export function getSortedLatestArticles(): Article[] {

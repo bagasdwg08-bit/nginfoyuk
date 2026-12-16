@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSortedLatestArticles } from "@/lib/news-service";
+import { getCachedCms, getSortedLatestArticles } from "@/lib/news-service";
 
 export async function GET(req: NextRequest) {
+  await getCachedCms();
   const { searchParams } = new URL(req.url);
   const group = searchParams.get("group");
   const all = getSortedLatestArticles();

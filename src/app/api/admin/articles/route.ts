@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
 import {
   deleteArticleFromStore,
-  getCmsSnapshot,
+  persistCmsToCloud,
+  syncCmsFromCloud,
   upsertArticleInStore,
 } from "@/lib/cms-store";
 import { Article } from "@/types/news";
@@ -10,7 +11,7 @@ import { Article } from "@/types/news";
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
-  const { articles } = getCmsSnapshot();
+  const { articles } = await syncCmsFromCloud();
   return NextResponse.json(
     { articles, total: articles.length },
     { headers: { "Cache-Control": "no-store" } }
@@ -29,7 +30,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    await syncCmsFromCloud();
     const saved = upsertArticleInStore({ ...body, title: body.title });
+    await persistCmsToCloud();
     revalidatePublicSite();
     return NextResponse.json({ article: saved }, { status: 200 });
   } catch {
@@ -45,10 +48,12 @@ export async function DELETE(req: NextRequest) {
   if (!id || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
     return NextResponse.json({ error: "ID artikel tidak valid." }, { status: 400 });
   }
+  await syncCmsFromCloud();
   const removed = deleteArticleFromStore(id);
   if (!removed) {
     return NextResponse.json({ error: "Artikel tidak ditemukan." }, { status: 404 });
   }
+  await persistCmsToCloud();
   revalidatePublicSite();
   return NextResponse.json({ ok: true, id }, { status: 200 });
 }

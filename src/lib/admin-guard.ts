@@ -20,7 +20,7 @@ export async function requireAdminApi(): Promise<
 
 export function revalidatePublicSite(): void {
   try {
-    revalidateTag("cms", "max");
+    revalidateTag("cms", { expire: 0 });
   } catch {
     // ignore outside request cache scope
   }

@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { get as getBlob, put as putBlob } from "@vercel/blob";
+import { Redis } from "@upstash/redis";
 import { ARTICLES, COLUMNISTS } from "@/data/articles";
 import { CHANNELS, TOPICS, TRENDING_TAGS } from "@/data/channels";
 import {
@@ -75,6 +77,67 @@ function createDefaultSnapshot(): CmsSnapshot {
 
 declare global {
   var __nginfoyukCmsStore: CmsSnapshot | undefined;
+  var __nginfoyukRedisClient: Redis | null | undefined;
+}
+
+const CMS_REDIS_KEY = "nginfoyuk:cms:snapshot:v1";
+const CMS_BLOB_PATH = "cms/nginfoyuk-cms.json";
+
+function getRedisCredentials(): { url: string; token: string } | null {
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.KV_REST_API_URL?.trim();
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.KV_REST_API_TOKEN?.trim();
+  if (!url || !token) return null;
+  return { url, token };
+}
+
+function isBlobConfigured(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
+
+export function getCloudCmsProvider(): "Upstash Redis" | "Vercel Blob" | "Local File (.data)" {
+  if (getRedisCredentials() !== null) return "Upstash Redis";
+  if (isBlobConfigured()) return "Vercel Blob";
+  return "Local File (.data)";
+}
+
+export function isCloudCmsConfigured(): boolean {
+  return getRedisCredentials() !== null || isBlobConfigured();
+}
+
+function getRedisClient(): Redis | null {
+  if (globalThis.__nginfoyukRedisClient !== undefined) {
+    return globalThis.__nginfoyukRedisClient;
+  }
+  const creds = getRedisCredentials();
+  if (!creds) {
+    globalThis.__nginfoyukRedisClient = null;
+    return null;
+  }
+  globalThis.__nginfoyukRedisClient = new Redis({
+    url: creds.url,
+    token: creds.token,
+  });
+  return globalThis.__nginfoyukRedisClient;
+}
+
+function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
+  const base = createDefaultSnapshot();
+  return {
+    ...base,
+    ...parsed,
+    siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
+    adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
+    mediaAssets: Array.isArray(parsed.mediaAssets)
+      ? parsed.mediaAssets.map((a) => ({
+          ...a,
+          kind: a.kind ?? (a.mimeType?.startsWith("video/") ? "video" : "image"),
+        }))
+      : [],
+  };
 }
 
 function getStoragePaths(): string[] {
@@ -90,19 +153,7 @@ function loadPersistedSnapshot(): CmsSnapshot {
       if (fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
         const raw = fs.readFileSync(/*turbopackIgnore: true*/ filePath, "utf8");
         const parsed = JSON.parse(raw) as Partial<CmsSnapshot>;
-        const base = createDefaultSnapshot();
-        return {
-          ...base,
-          ...parsed,
-          siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
-          adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
-          mediaAssets: Array.isArray(parsed.mediaAssets)
-            ? parsed.mediaAssets.map((a) => ({
-                ...a,
-                kind: a.kind ?? (a.mimeType?.startsWith("video/") ? "video" : "image"),
-              }))
-            : [],
-        };
+        return normalizeSnapshot(parsed);
       }
     } catch {
       // fall through to next storage path or defaults
@@ -130,6 +181,85 @@ export function getCmsSnapshot(): CmsSnapshot {
     globalThis.__nginfoyukCmsStore = loadPersistedSnapshot();
   }
   return globalThis.__nginfoyukCmsStore;
+}
+
+export function hydrateMemoryCmsSnapshot(snapshot: CmsSnapshot): void {
+  globalThis.__nginfoyukCmsStore = snapshot;
+}
+
+/**
+ * Loads the latest CMS snapshot from Upstash Redis or Vercel Blob when configured,
+ * seeding cloud storage from local/default data on first run.
+ */
+export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      const remote = await redis.get<Partial<CmsSnapshot>>(CMS_REDIS_KEY);
+      if (remote && typeof remote === "object") {
+        const normalized = normalizeSnapshot(remote);
+        globalThis.__nginfoyukCmsStore = normalized;
+        return normalized;
+      }
+      const seed = getCmsSnapshot();
+      await redis.set(CMS_REDIS_KEY, seed);
+      return seed;
+    } catch {
+      return getCmsSnapshot();
+    }
+  }
+
+  if (isBlobConfigured()) {
+    try {
+      const result = await getBlob(CMS_BLOB_PATH, {
+        access: "private",
+        useCache: false,
+      });
+      if (result && result.statusCode === 200 && result.stream) {
+        const text = await new Response(result.stream).text();
+        const parsed = JSON.parse(text) as Partial<CmsSnapshot>;
+        const normalized = normalizeSnapshot(parsed);
+        globalThis.__nginfoyukCmsStore = normalized;
+        return normalized;
+      }
+    } catch {
+      // Blob not yet created or transient error; seed below if possible
+    }
+    try {
+      const seed = getCmsSnapshot();
+      await putBlob(CMS_BLOB_PATH, JSON.stringify(seed, null, 2), {
+        access: "private",
+        allowOverwrite: true,
+        addRandomSuffix: false,
+        contentType: "application/json",
+      });
+      return seed;
+    } catch {
+      return getCmsSnapshot();
+    }
+  }
+
+  return getCmsSnapshot();
+}
+
+/**
+ * Persists the current in-memory CMS snapshot to Upstash Redis or Vercel Blob when configured.
+ */
+export async function persistCmsToCloud(): Promise<void> {
+  const redis = getRedisClient();
+  const store = getCmsSnapshot();
+  if (redis) {
+    await redis.set(CMS_REDIS_KEY, store);
+    return;
+  }
+  if (isBlobConfigured()) {
+    await putBlob(CMS_BLOB_PATH, JSON.stringify(store, null, 2), {
+      access: "private",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: "application/json",
+    });
+  }
 }
 
 export function isSafeAppUrl(url: string): boolean {

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { STORE_PRODUCTS } from "@/lib/news-service";
+import { getCachedCms } from "@/lib/news-service";
 
 export async function GET() {
+  const cms = await getCachedCms();
   return NextResponse.json({
-    items: STORE_PRODUCTS,
+    items: cms.products,
   });
 }

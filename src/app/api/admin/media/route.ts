@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
-import { getCmsSnapshot, updateMediaAndCommerce } from "@/lib/cms-store";
+import {
+  persistCmsToCloud,
+  syncCmsFromCloud,
+  updateMediaAndCommerce,
+} from "@/lib/cms-store";
 
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
-  const s = getCmsSnapshot();
+  const s = await syncCmsFromCloud();
   return NextResponse.json(
     {
       shortClips: s.shortClips,
@@ -26,7 +30,9 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = (await req.json()) as Parameters<typeof updateMediaAndCommerce>[0];
+    await syncCmsFromCloud();
     const updated = updateMediaAndCommerce(body);
+    await persistCmsToCloud();
     revalidatePublicSite();
     return NextResponse.json(
       {

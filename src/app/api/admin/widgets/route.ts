@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
-import { getCmsSnapshot, updateLivingAndBriefs } from "@/lib/cms-store";
+import {
+  persistCmsToCloud,
+  syncCmsFromCloud,
+  updateLivingAndBriefs,
+} from "@/lib/cms-store";
 
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
-  const s = getCmsSnapshot();
+  const s = await syncCmsFromCloud();
   return NextResponse.json(
     {
       goldTicker: s.goldTicker,
@@ -24,7 +28,9 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = (await req.json()) as Parameters<typeof updateLivingAndBriefs>[0];
+    await syncCmsFromCloud();
     const updated = updateLivingAndBriefs(body);
+    await persistCmsToCloud();
     revalidatePublicSite();
     return NextResponse.json(
       {

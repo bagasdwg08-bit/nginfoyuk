@@ -3,13 +3,16 @@ import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
 import {
   deleteAdminAsset,
   listAdminAssetMetas,
+  persistCmsToCloud,
   saveAdminAssetFromBuffer,
+  syncCmsFromCloud,
 } from "@/lib/cms-store";
 
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
 
+  await syncCmsFromCloud();
   return NextResponse.json(
     { assets: listAdminAssetMetas() },
     { headers: { "Cache-Control": "no-store" } }
@@ -39,6 +42,7 @@ export async function POST(req: NextRequest) {
         ? customName.trim()
         : file.name || "Aset Media";
 
+    await syncCmsFromCloud();
     const result = saveAdminAssetFromBuffer({
       name,
       fileName: file.name,
@@ -49,6 +53,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
 
+    await persistCmsToCloud();
     revalidatePublicSite();
     return NextResponse.json({ asset: result }, { status: 201 });
   } catch {
@@ -68,11 +73,13 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "ID aset tidak valid." }, { status: 400 });
   }
 
+  await syncCmsFromCloud();
   const removed = deleteAdminAsset(id);
   if (!removed) {
     return NextResponse.json({ error: "Aset tidak ditemukan." }, { status: 404 });
   }
 
+  await persistCmsToCloud();
   revalidatePublicSite();
   return NextResponse.json({ ok: true, id }, { status: 200 });
 }

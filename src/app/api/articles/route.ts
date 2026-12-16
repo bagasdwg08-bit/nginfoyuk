@@ -3,11 +3,13 @@ import {
   getArticlesByChannel,
   getArticlesByTag,
   getArticlesByTopic,
+  getCachedCms,
   getSortedLatestArticles,
   searchContent,
 } from "@/lib/news-service";
 
 export async function GET(req: NextRequest) {
+  await getCachedCms();
   const { searchParams } = new URL(req.url);
   const kanal = (searchParams.get("kanal") ?? "").slice(0, 64) || null;
   const tag = (searchParams.get("tag") ?? "").slice(0, 64) || null;
