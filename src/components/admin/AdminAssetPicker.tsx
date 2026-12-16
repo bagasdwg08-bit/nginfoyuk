@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Film, FolderOpen, ImagePlus, Loader2, Trash2, Video, X } from "lucide-react";
-import { prepareAssetUploadFile } from "@/lib/client-image";
+import { uploadAdminAssetFile } from "@/lib/client-image";
 import { BUILTIN_MEDIA_ASSETS } from "@/lib/cms-defaults";
 import { AdminMediaAssetMeta } from "@/types/cms";
 
@@ -67,21 +67,9 @@ export function AdminAssetPicker({
     setError("");
     setUploading(true);
     try {
-      const prepared = await prepareAssetUploadFile(file, mediaKind);
-      const fd = new FormData();
-      fd.append("file", prepared);
-      fd.append("name", file.name);
-
-      const res = await fetch("/api/admin/assets", {
-        method: "POST",
-        body: fd,
-      });
-      const json = (await res.json()) as { asset?: AdminMediaAssetMeta; error?: string };
-      if (!res.ok || !json.asset) {
-        throw new Error(json.error ?? "Gagal mengunggah aset.");
-      }
-      setUploadedAssets((prev) => [json.asset!, ...prev]);
-      onChange(json.asset.url);
+      const uploaded = await uploadAdminAssetFile(file, file.name, mediaKind);
+      setUploadedAssets((prev) => [uploaded, ...prev]);
+      onChange(uploaded.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal mengunggah file media.");
     } finally {

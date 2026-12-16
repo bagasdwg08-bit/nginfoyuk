@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { AdminNotice } from "@/components/admin/AdminUiHelpers";
 import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
-import { prepareAssetUploadFile } from "@/lib/client-image";
+import { uploadAdminAssetFile } from "@/lib/client-image";
 import { BUILTIN_MEDIA_ASSETS } from "@/lib/cms-defaults";
 import { AdminMediaAssetMeta } from "@/types/cms";
 
@@ -52,22 +52,17 @@ export function AdminAssetsClient() {
     setUploading(true);
     setNotice(null);
     try {
-      const prepared = await prepareAssetUploadFile(file, "any");
-      const fd = new FormData();
-      fd.append("file", prepared);
-      fd.append("name", assetName.trim() || file.name);
+      const uploaded = await uploadAdminAssetFile(
+        file,
+        assetName.trim() || file.name,
+        "any"
+      );
 
-      const res = await fetch("/api/admin/assets", { method: "POST", body: fd });
-      const json = (await res.json()) as { asset?: AdminMediaAssetMeta; error?: string };
-      if (!res.ok || !json.asset) {
-        throw new Error(json.error ?? "Gagal mengunggah aset gambar.");
-      }
-
-      setAssets((prev) => [json.asset!, ...prev]);
+      setAssets((prev) => [uploaded, ...prev]);
       setAssetName("");
       setNotice({
         type: "success",
-        text: `Aset "${json.asset.name}" berhasil diunggah ke Pustaka Aset dan siap dipakai di berita, media, atau logo.`,
+        text: `Aset "${uploaded.name}" berhasil diunggah ke Pustaka Aset dan siap dipakai di berita, media, atau logo.`,
       });
     } catch (err) {
       setNotice({

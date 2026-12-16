@@ -5,7 +5,7 @@ import { Loader2, Plus, Save, Trash2, Video } from "lucide-react";
 import { AdminInputField, AdminNotice } from "@/components/admin/AdminUiHelpers";
 import { AdminAssetPicker } from "@/components/admin/AdminAssetPicker";
 import { NginfoyukLoadingScreen } from "@/components/ui/NginfoyukLoadingScreen";
-import { prepareAssetUploadFile } from "@/lib/client-image";
+import { uploadAdminAssetFile } from "@/lib/client-image";
 import {
   EventItem,
   GalleryAlbum,
@@ -50,21 +50,8 @@ export function AdminMediaClient() {
     setUploadingVideo(true);
     setNotice(null);
     try {
-      const prepared = await prepareAssetUploadFile(file, "video");
-      const fd = new FormData();
-      fd.append("file", prepared);
-      fd.append("name", file.name);
-
-      const uploadRes = await fetch("/api/admin/assets", { method: "POST", body: fd });
-      const uploadJson = (await uploadRes.json()) as {
-        asset?: { url: string; name: string };
-        error?: string;
-      };
-      if (!uploadRes.ok || !uploadJson.asset) {
-        throw new Error(uploadJson.error ?? "Gagal mengunggah video.");
-      }
-
-      const cleanTitle = uploadJson.asset.name || "Video Baru Nginfoyuk";
+      const uploadedAsset = await uploadAdminAssetFile(file, file.name, "video");
+      const cleanTitle = uploadedAsset.name || "Video Baru Nginfoyuk";
       const nextPayload: MediaPayload =
         target === "videos"
           ? {
@@ -78,7 +65,7 @@ export function AdminMediaClient() {
                   publishedLabel: "Baru saja",
                   viewsLabel: "Baru tayang",
                   coverImage: "/images/editorial/nasional-transit.jpg",
-                  videoUrl: uploadJson.asset.url,
+                  videoUrl: uploadedAsset.url,
                   summary: `Tayangan video ${cleanTitle} yang diunggah dari konsol admin.`,
                   programName: "Nginfoyuk TV",
                 },
@@ -95,7 +82,7 @@ export function AdminMediaClient() {
                   duration: "00:45",
                   viewsLabel: "Baru tayang",
                   coverImage: "/images/editorial/clip-vertical-1.jpg",
-                  videoUrl: uploadJson.asset.url,
+                  videoUrl: uploadedAsset.url,
                   description: `Klip video ${cleanTitle} unggahan admin Nginfoyuk.`,
                   relatedArticleUrl: "/video",
                 },

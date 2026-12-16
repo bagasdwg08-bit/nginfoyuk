@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { get as getBlob, put as putBlob } from "@vercel/blob";
+import { del as delBlob, get as getBlob, put as putBlob } from "@vercel/blob";
 import { Redis } from "@upstash/redis";
 import { ARTICLES, COLUMNISTS } from "@/data/articles";
 import { CHANNELS, TOPICS, TRENDING_TAGS } from "@/data/channels";
@@ -764,13 +764,81 @@ export function saveAdminAssetFromBuffer(input: {
   };
 }
 
+export function registerBlobAssetInStore(input: {
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  blobPathname: string;
+}): AdminMediaAssetMeta | { error: string } {
+  const pathname = input.blobPathname.trim();
+  if (!pathname.startsWith("media/") || pathname.length > 240) {
+    return { error: "Pathname blob tidak valid." };
+  }
+  const ext = pathname.split(".").pop()?.toLowerCase() ?? "";
+  const rawMime = input.mimeType.trim().toLowerCase();
+  const isVideo =
+    rawMime.startsWith("video/") || Boolean(ext && VIDEO_EXT_MIME[ext]);
+  const mimeType = isVideo
+    ? rawMime.startsWith("video/")
+      ? rawMime
+      : VIDEO_EXT_MIME[ext] ?? "video/mp4"
+    : rawMime.startsWith("image/")
+      ? rawMime
+      : "image/jpeg";
+  const kind: "image" | "video" = isVideo ? "video" : "image";
+
+  const maxBytes = kind === "video" ? 100 * 1024 * 1024 : 5 * 1024 * 1024;
+  if (!Number.isFinite(input.sizeBytes) || input.sizeBytes <= 0 || input.sizeBytes > maxBytes) {
+    return {
+      error:
+        kind === "video"
+          ? "Ukuran video maksimal 100 MB."
+          : "Ukuran gambar maksimal 5 MB.",
+    };
+  }
+
+  const store = getCmsSnapshot();
+  const id = `asset-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+  const cleanName = cleanText(
+    input.name.replace(/\.[^.]+$/, ""),
+    60,
+    kind === "video" ? "Video Admin" : "Aset Media Admin"
+  );
+  const asset: AdminMediaAsset = {
+    id,
+    kind,
+    name: cleanName,
+    mimeType,
+    sizeBytes: Math.round(input.sizeBytes),
+    blobPathname: pathname,
+    url: `/api/assets/${id}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  store.mediaAssets = [asset, ...store.mediaAssets].slice(0, 60);
+  persistSnapshot(store);
+
+  return {
+    id: asset.id,
+    kind: asset.kind,
+    name: asset.name,
+    mimeType: asset.mimeType,
+    sizeBytes: asset.sizeBytes,
+    url: asset.url,
+    createdAt: asset.createdAt,
+  };
+}
+
 export function deleteAdminAsset(id: string): boolean {
   const store = getCmsSnapshot();
-  const prevLen = store.mediaAssets.length;
+  const target = store.mediaAssets.find((a) => a.id === id);
+  if (!target) return false;
+
   store.mediaAssets = store.mediaAssets.filter((a) => a.id !== id);
-  if (store.mediaAssets.length !== prevLen) {
-    persistSnapshot(store);
-    return true;
+  persistSnapshot(store);
+
+  if (target.blobPathname && isBlobConfigured()) {
+    delBlob(target.blobPathname).catch(() => {});
   }
-  return false;
+  return true;
 }

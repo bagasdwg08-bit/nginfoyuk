@@ -9,7 +9,7 @@ const cspDirectives = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://*.blob.vercel-storage.com https://vercel.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

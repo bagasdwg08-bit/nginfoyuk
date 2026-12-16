@@ -1,3 +1,6 @@
+import { upload } from "@vercel/blob/client";
+import type { AdminMediaAssetMeta } from "@/types/cms";
+
 const VIDEO_EXTENSIONS = new Set([
   "mp4",
   "m4v",
@@ -41,8 +44,8 @@ export async function prepareAssetUploadFile(
     if (expectedKind === "image") {
       throw new Error("Slot ini hanya menerima file gambar (JPG, PNG, WebP, GIF).");
     }
-    if (file.size > 25 * 1024 * 1024) {
-      throw new Error("Ukuran video maksimal 25 MB.");
+    if (file.size > 100 * 1024 * 1024) {
+      throw new Error("Ukuran video maksimal 100 MB.");
     }
     return file;
   }
@@ -87,4 +90,72 @@ export async function prepareAssetUploadFile(
   const baseName = file.name.replace(/\.[^.]+$/, "") || "aset-nginfoyuk";
   const ext = targetMime === "image/png" ? "png" : "webp";
   return new File([blob], `${baseName}.${ext}`, { type: targetMime });
+}
+
+async function parseJsonSafe<T>(res: Response): Promise<T> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    if (res.status === 413 || text.toLowerCase().includes("request entity too large")) {
+      throw new Error(
+        "Ukuran file melebihi batas unggahan langsung server (4,5 MB). Aktifkan Vercel Blob atau perkecil ukuran file."
+      );
+    }
+    throw new Error(text.trim().slice(0, 140) || `Server mengembalikan status ${res.status}.`);
+  }
+}
+
+export async function uploadAdminAssetFile(
+  file: File,
+  customName?: string,
+  expectedKind: "image" | "video" | "any" = "any"
+): Promise<AdminMediaAssetMeta> {
+  const prepared = await prepareAssetUploadFile(file, expectedKind);
+  const displayName = (customName ?? "").trim() || file.name;
+  const safeName =
+    prepared.name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) ||
+    "media-asset";
+
+  try {
+    const blob = await upload(`media/${safeName}`, prepared, {
+      access: "private",
+      handleUploadUrl: "/api/admin/assets/blob",
+      multipart: prepared.size > 4 * 1024 * 1024,
+    });
+
+    const regRes = await fetch("/api/admin/assets/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: displayName,
+        mimeType: prepared.type || file.type || "video/mp4",
+        sizeBytes: prepared.size,
+        blobPathname: blob.pathname,
+      }),
+    });
+    const regJson = await parseJsonSafe<{ asset?: AdminMediaAssetMeta; error?: string }>(regRes);
+    if (!regRes.ok || !regJson.asset) {
+      throw new Error(regJson.error ?? "Gagal mendaftarkan aset media.");
+    }
+    return regJson.asset;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    const isBlobUnavailable =
+      msg.includes("Vercel Blob belum dikonfigurasi") || msg.includes("501");
+    if (!isBlobUnavailable) {
+      throw err;
+    }
+  }
+
+  const fd = new FormData();
+  fd.append("file", prepared);
+  fd.append("name", displayName);
+
+  const res = await fetch("/api/admin/assets", { method: "POST", body: fd });
+  const json = await parseJsonSafe<{ asset?: AdminMediaAssetMeta; error?: string }>(res);
+  if (!res.ok || !json.asset) {
+    throw new Error(json.error ?? "Gagal mengunggah aset media.");
+  }
+  return json.asset;
 }
