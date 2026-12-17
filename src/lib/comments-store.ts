@@ -4,7 +4,8 @@ import path from "node:path";
 import { get as getBlob, put as putBlob } from "@vercel/blob";
 import { Redis } from "@upstash/redis";
 import { INITIAL_COMMENTS } from "@/data/media";
-import { ArticleComment } from "@/types/news";
+import { buildOrganicCommentsForArticle } from "@/lib/organic-seed";
+import { Article, ArticleComment } from "@/types/news";
 
 declare global {
   var __nginfoyukComments: ArticleComment[] | undefined;
@@ -139,6 +140,31 @@ export async function persistCommentsToCloud(): Promise<void> {
 
 export function getCommentsForArticle(articleId: string): ArticleComment[] {
   return getStore().filter((c) => c.articleId === articleId);
+}
+
+export function ensureOrganicCommentsForArticles(
+  articles: Array<Pick<Article, "id" | "title" | "channelName" | "commentCount">>
+): boolean {
+  const store = getStore();
+  let changed = false;
+  for (const article of articles) {
+    const hasAny = store.some((c) => c.articleId === article.id);
+    if (!hasAny) {
+      const generated = buildOrganicCommentsForArticle(
+        article,
+        article.commentCount > 0 ? Math.min(3, article.commentCount) : undefined
+      );
+      store.push(...generated);
+      changed = true;
+    }
+  }
+  if (changed) {
+    if (store.length > 400) {
+      store.length = 400;
+    }
+    persistComments(store);
+  }
+  return changed;
 }
 
 export function getAllComments(): ArticleComment[] {

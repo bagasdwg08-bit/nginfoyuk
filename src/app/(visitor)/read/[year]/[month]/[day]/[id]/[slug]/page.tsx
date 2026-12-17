@@ -10,7 +10,12 @@ import {
   TerpopulerWidget,
   TopikPilihanWidget,
 } from "@/components/widgets/SidebarWidgets";
-import { getCommentsForArticle } from "@/lib/comments-store";
+import {
+  ensureOrganicCommentsForArticles,
+  getCommentsForArticle,
+  persistCommentsToCloud,
+  syncCommentsFromCloud,
+} from "@/lib/comments-store";
 import {
   getArticleByIdOrSlug,
   getCachedCms,
@@ -37,6 +42,10 @@ async function ArticleContent({
   const untukMu = all.filter((a) => a.recommendedGroup === "untukmu").slice(0, 4);
   const terkiniLainnya = all.slice(0, 8);
   const terpopuler = getTerpopulerArticles(5);
+  await syncCommentsFromCloud();
+  if (ensureOrganicCommentsForArticles([article])) {
+    await persistCommentsToCloud();
+  }
   const comments = getCommentsForArticle(article.id);
   const highlightVideo = cms.videos[0] ?? null;
 

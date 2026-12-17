@@ -5,13 +5,21 @@ import {
   resetAllArticleEngagement,
   syncCmsFromCloud,
 } from "@/lib/cms-store";
-import { getAllComments, syncCommentsFromCloud } from "@/lib/comments-store";
+import {
+  ensureOrganicCommentsForArticles,
+  getAllComments,
+  persistCommentsToCloud,
+  syncCommentsFromCloud,
+} from "@/lib/comments-store";
 
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
 
   const [snap] = await Promise.all([syncCmsFromCloud(), syncCommentsFromCloud()]);
+  if (ensureOrganicCommentsForArticles(snap.articles)) {
+    await persistCommentsToCloud();
+  }
   const allComments = getAllComments();
 
   const commentsByArticle = new Map<string, number>();

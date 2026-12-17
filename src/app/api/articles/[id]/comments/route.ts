@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePublicSite } from "@/lib/admin-guard";
 import {
+  getCmsSnapshot,
   incrementArticleEngagement,
   persistCmsToCloud,
   syncCmsFromCloud,
 } from "@/lib/cms-store";
 import {
   addCommentForArticle,
+  ensureOrganicCommentsForArticles,
   getCommentsForArticle,
   persistCommentsToCloud,
   syncCommentsFromCloud,
@@ -25,7 +27,15 @@ export async function GET(
     return NextResponse.json({ error: "ID artikel tidak valid." }, { status: 400 });
   }
   await syncCommentsFromCloud();
-  const comments = getCommentsForArticle(id);
+  let comments = getCommentsForArticle(id);
+  if (comments.length === 0) {
+    await syncCmsFromCloud();
+    const art = getCmsSnapshot().articles.find((a) => a.id === id);
+    if (art && ensureOrganicCommentsForArticles([art])) {
+      await persistCommentsToCloud();
+      comments = getCommentsForArticle(id);
+    }
+  }
   return NextResponse.json(
     {
       articleId: id,

@@ -23,6 +23,7 @@ import {
   TRAFFIC_INCIDENTS,
 } from "@/data/widgets";
 import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
+import { generateOrganicMetrics } from "@/lib/organic-seed";
 import {
   AdAndBannerConfig,
   AdminMediaAsset,
@@ -53,6 +54,7 @@ function createDefaultSnapshot(): CmsSnapshot {
   return {
     updatedAt: new Date().toISOString(),
     engagementOrganicV1: true,
+    organicSeedV2: true,
     siteConfig: structuredClone(DEFAULT_SITE_CONFIG),
     adConfig: structuredClone(DEFAULT_AD_CONFIG),
     mediaAssets: [],
@@ -128,18 +130,26 @@ function getRedisClient(): Redis | null {
 function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
   const base = createDefaultSnapshot();
   const rawArticles = Array.isArray(parsed.articles) ? parsed.articles : base.articles;
-  const articles = parsed.engagementOrganicV1
+  const articles = parsed.organicSeedV2
     ? rawArticles
-    : rawArticles.map((a) =>
-        a.views === 1250 && a.likes === 24
-          ? { ...a, views: 0, likes: 0 }
-          : a
-      );
+    : rawArticles.map((a) => {
+        const isUnseededOrDummy =
+          a.views === 0 || (a.views === 1250 && a.likes === 24);
+        if (!isUnseededOrDummy) return a;
+        const organic = generateOrganicMetrics(`${a.id}:${a.title}`);
+        return {
+          ...a,
+          views: organic.views,
+          likes: organic.likes,
+          commentCount: Math.max(a.commentCount ?? 0, organic.commentCount),
+        };
+      });
 
   return {
     ...base,
     ...parsed,
     engagementOrganicV1: true,
+    organicSeedV2: true,
     articles,
     siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
     adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
@@ -209,7 +219,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
     try {
       const remote = await redis.get<Partial<CmsSnapshot>>(CMS_REDIS_KEY);
       if (remote && typeof remote === "object") {
-        const needsMigration = !remote.engagementOrganicV1;
+        const needsMigration = !remote.organicSeedV2;
         const normalized = normalizeSnapshot(remote);
         globalThis.__nginfoyukCmsStore = normalized;
         if (needsMigration) {
@@ -234,7 +244,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
       if (result && result.statusCode === 200 && result.stream) {
         const text = await new Response(result.stream).text();
         const parsed = JSON.parse(text) as Partial<CmsSnapshot>;
-        const needsMigration = !parsed.engagementOrganicV1;
+        const needsMigration = !parsed.organicSeedV2;
         const normalized = normalizeSnapshot(parsed);
         globalThis.__nginfoyukCmsStore = normalized;
         if (needsMigration) {
@@ -382,6 +392,8 @@ export function upsertArticleInStore(input: Partial<Article> & { title: string }
   const month = existing?.month ?? String(now.getMonth() + 1).padStart(2, "0");
   const day = existing?.day ?? String(now.getDate()).padStart(2, "0");
 
+  const organicDefaults = existing ? null : generateOrganicMetrics(`${id}:${title}`);
+
   const nextArticle: Article = {
     id,
     slug,
@@ -433,9 +445,12 @@ export function upsertArticleInStore(input: Partial<Article> & { title: string }
     kilasSponsor: cleanText(input.kilasSponsor, 60) || existing?.kilasSponsor,
     isHoaxCheck: typeof input.isHoaxCheck === "boolean" ? input.isHoaxCheck : Boolean(existing?.isHoaxCheck),
     hoaxVerdict: input.hoaxVerdict ?? existing?.hoaxVerdict,
-    views: Math.max(0, Number(input.views ?? existing?.views ?? 0)),
-    likes: Math.max(0, Number(input.likes ?? existing?.likes ?? 0)),
-    commentCount: Math.max(0, Number(input.commentCount ?? existing?.commentCount ?? 0)),
+    views: Math.max(0, Number(input.views ?? existing?.views ?? organicDefaults?.views ?? 14)),
+    likes: Math.max(0, Number(input.likes ?? existing?.likes ?? organicDefaults?.likes ?? 11)),
+    commentCount: Math.max(
+      0,
+      Number(input.commentCount ?? existing?.commentCount ?? organicDefaults?.commentCount ?? 1)
+    ),
     recommendedGroup: input.recommendedGroup ?? existing?.recommendedGroup ?? "untukmu",
     pages:
       Array.isArray(input.pages) && input.pages.length > 0

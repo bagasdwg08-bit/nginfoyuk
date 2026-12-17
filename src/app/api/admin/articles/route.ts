@@ -6,6 +6,11 @@ import {
   syncCmsFromCloud,
   upsertArticleInStore,
 } from "@/lib/cms-store";
+import {
+  ensureOrganicCommentsForArticles,
+  persistCommentsToCloud,
+  syncCommentsFromCloud,
+} from "@/lib/comments-store";
 import { Article } from "@/types/news";
 
 export async function GET() {
@@ -33,6 +38,10 @@ export async function POST(req: NextRequest) {
     await syncCmsFromCloud();
     const saved = upsertArticleInStore({ ...body, title: body.title });
     await persistCmsToCloud();
+    await syncCommentsFromCloud();
+    if (ensureOrganicCommentsForArticles([saved])) {
+      await persistCommentsToCloud();
+    }
     revalidatePublicSite();
     return NextResponse.json({ article: saved }, { status: 200 });
   } catch {

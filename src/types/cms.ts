@@ -85,6 +85,7 @@ export type AdminMediaAssetMeta = Omit<AdminMediaAsset, "dataBase64" | "blobPath
 export interface CmsSnapshot {
   updatedAt: string;
   engagementOrganicV1?: boolean;
+  organicSeedV2?: boolean;
   siteConfig: SiteIdentityConfig;
   adConfig: AdAndBannerConfig;
   mediaAssets: AdminMediaAsset[];
