@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Pencil,
   RefreshCw,
+  RotateCcw,
   Search,
   TrendingUp,
 } from "lucide-react";
@@ -62,21 +63,57 @@ export function AdminInsightsClient() {
   const [search, setSearch] = useState("");
   const [channelFilter, setChannelFilter] = useState("all");
   const [sortBy, setSortBy] = useState<SortKey>("views");
-  const [error, setError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const fetchInsights = async (isManual = false) => {
     if (isManual) setRefreshing(true);
-    setError(null);
+    setNotice(null);
     try {
       const res = await fetch("/api/admin/insights", { cache: "no-store" });
       if (!res.ok) throw new Error("Gagal memuat insight berita.");
       const json = (await res.json()) as InsightsResponse;
       setData(json);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal memuat data insight.");
+      setNotice({
+        type: "error",
+        text: err instanceof Error ? err.message : "Gagal memuat data insight.",
+      });
     } finally {
       setLoading(false);
       setRefreshing(false);
+    }
+  };
+
+  const handleResetOrganic = async () => {
+    if (
+      !window.confirm(
+        "Reset seluruh views, suka, dan komentar berita ke 0 agar mulai menghitung murni secara organik dari pengunjung?"
+      )
+    ) {
+      return;
+    }
+    setResetting(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/admin/insights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reset-organic" }),
+      });
+      if (!res.ok) throw new Error("Gagal mereset statistik insight.");
+      await fetchInsights(true);
+      setNotice({
+        type: "success",
+        text: "Seluruh statistik berita berhasil di-reset ke 0 dan kini tercatat murni secara organik.",
+      });
+    } catch (err) {
+      setNotice({
+        type: "error",
+        text: err instanceof Error ? err.message : "Gagal mereset insight.",
+      });
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -92,7 +129,10 @@ export function AdminInsightsClient() {
       })
       .catch((err) => {
         if (active) {
-          setError(err instanceof Error ? err.message : "Gagal memuat data insight.");
+          setNotice({
+            type: "error",
+            text: err instanceof Error ? err.message : "Gagal memuat data insight.",
+          });
         }
       })
       .finally(() => {
@@ -154,24 +194,35 @@ export function AdminInsightsClient() {
             Pantau jumlah pembaca (views), suka (likes), komentar, dan tingkat interaksi setiap berita yang telah dipublikasikan.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => fetchInsights(true)}
-          disabled={refreshing}
-          className="inline-flex min-h-[40px] items-center gap-2 rounded-ui border border-rule bg-paper-2 px-4 py-2 text-xs font-bold text-ink hover:border-accent disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>{refreshing ? "Menyegarkan…" : "Segarkan Data"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetOrganic}
+            disabled={resetting || refreshing}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-ui border border-rule bg-paper-2 px-3.5 py-2 text-xs font-semibold text-ink hover:border-mark hover:text-mark disabled:opacity-60 cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{resetting ? "Mereset…" : "Reset ke 0 (Organik)"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fetchInsights(true)}
+            disabled={refreshing || resetting}
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-ui border border-rule bg-paper-2 px-4 py-2 text-xs font-bold text-ink hover:border-accent disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{refreshing ? "Menyegarkan…" : "Segarkan Data"}</span>
+          </button>
+        </div>
       </div>
 
-      {error && (
+      {notice && (
         <AdminNotice
-          notice={{ type: "error", text: error }}
-          onDismiss={() => setError(null)}
+          notice={notice}
+          onDismiss={() => setNotice(null)}
         />
       )}
 

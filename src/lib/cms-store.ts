@@ -408,8 +408,8 @@ export function upsertArticleInStore(input: Partial<Article> & { title: string }
     kilasSponsor: cleanText(input.kilasSponsor, 60) || existing?.kilasSponsor,
     isHoaxCheck: typeof input.isHoaxCheck === "boolean" ? input.isHoaxCheck : Boolean(existing?.isHoaxCheck),
     hoaxVerdict: input.hoaxVerdict ?? existing?.hoaxVerdict,
-    views: Math.max(0, Number(input.views ?? existing?.views ?? 1250)),
-    likes: Math.max(0, Number(input.likes ?? existing?.likes ?? 24)),
+    views: Math.max(0, Number(input.views ?? existing?.views ?? 0)),
+    likes: Math.max(0, Number(input.likes ?? existing?.likes ?? 0)),
     commentCount: Math.max(0, Number(input.commentCount ?? existing?.commentCount ?? 0)),
     recommendedGroup: input.recommendedGroup ?? existing?.recommendedGroup ?? "untukmu",
     pages:
@@ -469,6 +469,17 @@ export function incrementArticleEngagement(
     likes: article.likes,
     commentCount: article.commentCount,
   };
+}
+
+export function resetAllArticleEngagement(): void {
+  const store = getCmsSnapshot();
+  store.articles = store.articles.map((a) => ({
+    ...a,
+    views: 0,
+    likes: 0,
+    commentCount: 0,
+  }));
+  persistSnapshot(store);
 }
 
 export function upsertChannelInStore(input: ChannelDefinition): ChannelDefinition {

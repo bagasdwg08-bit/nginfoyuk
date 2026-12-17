@@ -1,11 +1,31 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { get as getBlob, put as putBlob } from "@vercel/blob";
+import { Redis } from "@upstash/redis";
 import { INITIAL_COMMENTS } from "@/data/media";
 import { ArticleComment } from "@/types/news";
 
 declare global {
   var __nginfoyukComments: ArticleComment[] | undefined;
+}
+
+const COMMENTS_REDIS_KEY = "nginfoyuk:comments:v1";
+const COMMENTS_BLOB_PATH = "cms/nginfoyuk-comments.json";
+
+function getCommentsRedis(): Redis | null {
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL?.trim() ||
+    process.env.KV_REST_API_URL?.trim();
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN?.trim() ||
+    process.env.KV_REST_API_TOKEN?.trim();
+  if (!url || !token) return null;
+  return new Redis({ url, token });
+}
+
+function isCommentsBlobConfigured(): boolean {
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
 function getCommentsPaths(): string[] {
@@ -47,6 +67,74 @@ function getStore(): ArticleComment[] {
     globalThis.__nginfoyukComments = loadComments();
   }
   return globalThis.__nginfoyukComments;
+}
+
+export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
+  const redis = getCommentsRedis();
+  if (redis) {
+    try {
+      const remote = await redis.get<ArticleComment[]>(COMMENTS_REDIS_KEY);
+      if (Array.isArray(remote)) {
+        globalThis.__nginfoyukComments = remote;
+        return remote;
+      }
+      const seed = getStore();
+      await redis.set(COMMENTS_REDIS_KEY, seed);
+      return seed;
+    } catch {
+      return getStore();
+    }
+  }
+
+  if (isCommentsBlobConfigured()) {
+    try {
+      const result = await getBlob(COMMENTS_BLOB_PATH, {
+        access: "private",
+        useCache: false,
+      });
+      if (result && result.statusCode === 200 && result.stream) {
+        const text = await new Response(result.stream).text();
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          globalThis.__nginfoyukComments = parsed as ArticleComment[];
+          return globalThis.__nginfoyukComments;
+        }
+      }
+    } catch {
+      // fall through to seed
+    }
+    try {
+      const seed = getStore();
+      await putBlob(COMMENTS_BLOB_PATH, JSON.stringify(seed, null, 2), {
+        access: "private",
+        allowOverwrite: true,
+        addRandomSuffix: false,
+        contentType: "application/json",
+      });
+      return seed;
+    } catch {
+      return getStore();
+    }
+  }
+
+  return getStore();
+}
+
+export async function persistCommentsToCloud(): Promise<void> {
+  const list = getStore();
+  const redis = getCommentsRedis();
+  if (redis) {
+    await redis.set(COMMENTS_REDIS_KEY, list);
+    return;
+  }
+  if (isCommentsBlobConfigured()) {
+    await putBlob(COMMENTS_BLOB_PATH, JSON.stringify(list, null, 2), {
+      access: "private",
+      allowOverwrite: true,
+      addRandomSuffix: false,
+      contentType: "application/json",
+    });
+  }
 }
 
 export function getCommentsForArticle(articleId: string): ArticleComment[] {

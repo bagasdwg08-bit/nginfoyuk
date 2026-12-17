@@ -5,7 +5,12 @@ import {
   persistCmsToCloud,
   syncCmsFromCloud,
 } from "@/lib/cms-store";
-import { addCommentForArticle, getCommentsForArticle } from "@/lib/comments-store";
+import {
+  addCommentForArticle,
+  getCommentsForArticle,
+  persistCommentsToCloud,
+  syncCommentsFromCloud,
+} from "@/lib/comments-store";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const VALID_ID = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -19,6 +24,7 @@ export async function GET(
   if (!VALID_ID.test(id)) {
     return NextResponse.json({ error: "ID artikel tidak valid." }, { status: 400 });
   }
+  await syncCommentsFromCloud();
   const comments = getCommentsForArticle(id);
   return NextResponse.json(
     {
@@ -80,12 +86,14 @@ export async function POST(
         ? body.sticker
         : undefined;
 
+    await syncCommentsFromCloud();
     const created = addCommentForArticle({
       articleId: id,
       authorName: rawAuthor || "Pembaca Nginfoyuk",
       body: text,
       sticker,
     });
+    await persistCommentsToCloud();
     await syncCmsFromCloud();
     const updatedCounts = incrementArticleEngagement(id, "comment");
     if (updatedCounts) {

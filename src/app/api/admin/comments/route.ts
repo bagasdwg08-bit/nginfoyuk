@@ -4,11 +4,14 @@ import {
   addModeratorReply,
   deleteCommentById,
   getAllComments,
+  persistCommentsToCloud,
+  syncCommentsFromCloud,
 } from "@/lib/comments-store";
 
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
+  await syncCommentsFromCloud();
   return NextResponse.json(
     { comments: getAllComments() },
     { headers: { "Cache-Control": "no-store" } }
@@ -25,10 +28,12 @@ export async function POST(req: NextRequest) {
     if (!commentId || reply.length < 2) {
       return NextResponse.json({ error: "Balasan minimal 2 karakter." }, { status: 400 });
     }
+    await syncCommentsFromCloud();
     const updated = addModeratorReply(commentId, reply);
     if (!updated) {
       return NextResponse.json({ error: "Komentar tidak ditemukan." }, { status: 404 });
     }
+    await persistCommentsToCloud();
     revalidatePublicSite();
     return NextResponse.json({ comment: updated }, { status: 200 });
   } catch {
@@ -43,10 +48,12 @@ export async function DELETE(req: NextRequest) {
   if (!id || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
     return NextResponse.json({ error: "ID komentar tidak valid." }, { status: 400 });
   }
+  await syncCommentsFromCloud();
   const ok = deleteCommentById(id);
   if (!ok) {
     return NextResponse.json({ error: "Komentar tidak ditemukan." }, { status: 404 });
   }
+  await persistCommentsToCloud();
   revalidatePublicSite();
   return NextResponse.json({ ok: true, id }, { status: 200 });
 }
