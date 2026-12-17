@@ -37,30 +37,66 @@ export function Footer() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              {[
-                {
-                  label: "IG",
-                  name: "Instagram Nginfoyuk",
-                  href: "https://www.instagram.com/nginfoyukk_/",
-                },
-                {
-                  label: "X",
-                  name: "X (Twitter) Nginfoyuk",
-                  href: "https://x.com/Nginfoyuk",
-                },
-              ].map((soc) => (
-                <a
-                  key={soc.label}
-                  href={soc.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={soc.name}
-                  className="flex h-8 w-8 items-center justify-center rounded-ui border border-masthead-rule bg-masthead-2 text-xs font-bold text-masthead-ink hover:border-accent-2"
+            <div className="flex items-center gap-2.5">
+              <a
+                href="https://www.instagram.com/nginfoyukk_/"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram Nginfoyuk"
+                className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-ui border border-masthead-rule hover:border-accent-2 transition-colors"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-full w-full"
+                  aria-hidden="true"
                 >
-                  {soc.label}
-                </a>
-              ))}
+                  <defs>
+                    <linearGradient id="ig-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#feda75" />
+                      <stop offset="25%" stopColor="#fa7e1e" />
+                      <stop offset="55%" stopColor="#d62976" />
+                      <stop offset="80%" stopColor="#962fbf" />
+                      <stop offset="100%" stopColor="#4f5bd5" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="24" height="24" rx="5" fill="url(#ig-grad)" />
+                  <rect
+                    x="5"
+                    y="5"
+                    width="14"
+                    height="14"
+                    rx="4"
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="1.8"
+                  />
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="3.2"
+                    fill="none"
+                    stroke="#ffffff"
+                    strokeWidth="1.8"
+                  />
+                  <circle cx="16.3" cy="7.7" r="1.1" fill="#ffffff" />
+                </svg>
+              </a>
+              <a
+                href="https://x.com/Nginfoyuk"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="X (Twitter) Nginfoyuk"
+                className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-ui border border-masthead-rule bg-black hover:border-accent-2 transition-colors"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-5 w-5"
+                  fill="#ffffff"
+                  aria-hidden="true"
+                >
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                </svg>
+              </a>
             </div>
 
             <div className="flex items-center gap-3 rounded-ui border border-masthead-rule bg-masthead-2 p-3">
