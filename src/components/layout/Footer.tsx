@@ -38,14 +38,27 @@ export function Footer() {
             </div>
 
             <div className="flex items-center gap-2">
-              {["IG", "X", "YT", "TT", "FB"].map((soc) => (
+              {[
+                {
+                  label: "IG",
+                  name: "Instagram Nginfoyuk",
+                  href: "https://www.instagram.com/nginfoyukk_/",
+                },
+                {
+                  label: "X",
+                  name: "X (Twitter) Nginfoyuk",
+                  href: "https://x.com/Nginfoyuk",
+                },
+              ].map((soc) => (
                 <a
-                  key={soc}
-                  href="#follow"
-                  onClick={(e) => e.preventDefault()}
+                  key={soc.label}
+                  href={soc.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={soc.name}
                   className="flex h-8 w-8 items-center justify-center rounded-ui border border-masthead-rule bg-masthead-2 text-xs font-bold text-masthead-ink hover:border-accent-2"
                 >
-                  {soc}
+                  {soc.label}
                 </a>
               ))}
             </div>
