@@ -86,6 +86,7 @@ export interface CmsSnapshot {
   updatedAt: string;
   engagementOrganicV1?: boolean;
   organicSeedV2?: boolean;
+  organicSeedV3?: boolean;
   siteConfig: SiteIdentityConfig;
   adConfig: AdAndBannerConfig;
   mediaAssets: AdminMediaAsset[];

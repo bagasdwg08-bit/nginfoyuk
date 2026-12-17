@@ -55,6 +55,7 @@ function createDefaultSnapshot(): CmsSnapshot {
     updatedAt: new Date().toISOString(),
     engagementOrganicV1: true,
     organicSeedV2: true,
+    organicSeedV3: true,
     siteConfig: structuredClone(DEFAULT_SITE_CONFIG),
     adConfig: structuredClone(DEFAULT_AD_CONFIG),
     mediaAssets: [],
@@ -130,12 +131,9 @@ function getRedisClient(): Redis | null {
 function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
   const base = createDefaultSnapshot();
   const rawArticles = Array.isArray(parsed.articles) ? parsed.articles : base.articles;
-  const articles = parsed.organicSeedV2
+  const articles = parsed.organicSeedV3
     ? rawArticles
     : rawArticles.map((a) => {
-        const isUnseededOrDummy =
-          a.views === 0 || (a.views === 1250 && a.likes === 24);
-        if (!isUnseededOrDummy) return a;
         const organic = generateOrganicMetrics(`${a.id}:${a.title}`);
         return {
           ...a,
@@ -150,6 +148,7 @@ function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
     ...parsed,
     engagementOrganicV1: true,
     organicSeedV2: true,
+    organicSeedV3: true,
     articles,
     siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
     adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
@@ -219,7 +218,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
     try {
       const remote = await redis.get<Partial<CmsSnapshot>>(CMS_REDIS_KEY);
       if (remote && typeof remote === "object") {
-        const needsMigration = !remote.organicSeedV2;
+        const needsMigration = !remote.organicSeedV3;
         const normalized = normalizeSnapshot(remote);
         globalThis.__nginfoyukCmsStore = normalized;
         if (needsMigration) {
@@ -244,7 +243,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
       if (result && result.statusCode === 200 && result.stream) {
         const text = await new Response(result.stream).text();
         const parsed = JSON.parse(text) as Partial<CmsSnapshot>;
-        const needsMigration = !parsed.organicSeedV2;
+        const needsMigration = !parsed.organicSeedV3;
         const normalized = normalizeSnapshot(parsed);
         globalThis.__nginfoyukCmsStore = normalized;
         if (needsMigration) {
