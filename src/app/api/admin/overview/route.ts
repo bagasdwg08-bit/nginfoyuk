@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/admin-guard";
-import { getCmsSnapshot } from "@/lib/cms-store";
+import { syncCmsFromCloud } from "@/lib/cms-store";
 import { getAllComments } from "@/lib/comments-store";
 
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
 
-  const snap = getCmsSnapshot();
+  const snap = await syncCmsFromCloud();
   const comments = getAllComments();
   const stats = {
     totalArticles: snap.articles.length,

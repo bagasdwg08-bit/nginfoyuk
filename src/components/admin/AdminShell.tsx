@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BarChart3,
   Compass,
   ExternalLink,
   Film,
@@ -25,6 +26,7 @@ import { useTheme } from "@/components/ThemeProvider";
 const ADMIN_NAV = [
   { href: "/admin", label: "Dasbor", icon: LayoutDashboard, exact: true },
   { href: "/admin/articles", label: "Berita & Opini", icon: Newspaper },
+  { href: "/admin/insights", label: "Insight Berita", icon: BarChart3 },
   { href: "/admin/channels", label: "Kanal, Tag & Topik", icon: Layers },
   { href: "/admin/media", label: "Media, Event & Store", icon: Film },
   { href: "/admin/assets", label: "Pustaka Aset", icon: ImageIcon },

@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePublicSite } from "@/lib/admin-guard";
+import {
+  incrementArticleEngagement,
+  persistCmsToCloud,
+  syncCmsFromCloud,
+} from "@/lib/cms-store";
 import { addCommentForArticle, getCommentsForArticle } from "@/lib/comments-store";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -80,6 +86,12 @@ export async function POST(
       body: text,
       sticker,
     });
+    await syncCmsFromCloud();
+    const updatedCounts = incrementArticleEngagement(id, "comment");
+    if (updatedCounts) {
+      await persistCmsToCloud();
+      revalidatePublicSite();
+    }
     return NextResponse.json({ comment: created }, { status: 201 });
   } catch {
     return NextResponse.json(

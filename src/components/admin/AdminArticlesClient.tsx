@@ -1,7 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ExternalLink, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
+import {
+  ExternalLink,
+  Eye,
+  Heart,
+  MessageSquare,
+  Pencil,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   AdminInputField,
   AdminNotice,
@@ -528,9 +539,31 @@ export function AdminArticlesClient() {
                 </div>
                 <p className="text-sm font-bold leading-snug text-ink">{art.title}</p>
                 <p className="text-xs text-muted">
-                  {art.author.name} · {art.publishedLabel} ·{" "}
-                  <span className="num">{art.views.toLocaleString("id-ID")} dibaca</span>
+                  {art.author.name} · {art.publishedLabel}
                 </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                  <span className="inline-flex items-center gap-1 rounded-ui border border-rule bg-paper-2 px-2 py-0.5 text-ink-2">
+                    <Eye className="h-3 w-3 text-accent" aria-hidden="true" />
+                    <span className="num font-bold text-ink">
+                      {art.views.toLocaleString("id-ID")}
+                    </span>
+                    <span>views</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-ui border border-rule bg-paper-2 px-2 py-0.5 text-ink-2">
+                    <Heart className="h-3 w-3 text-mark" aria-hidden="true" />
+                    <span className="num font-bold text-ink">
+                      {(art.likes ?? 0).toLocaleString("id-ID")}
+                    </span>
+                    <span>suka</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-ui border border-rule bg-paper-2 px-2 py-0.5 text-ink-2">
+                    <MessageSquare className="h-3 w-3 text-accent" aria-hidden="true" />
+                    <span className="num font-bold text-ink">
+                      {(art.commentCount ?? 0).toLocaleString("id-ID")}
+                    </span>
+                    <span>komentar</span>
+                  </span>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">

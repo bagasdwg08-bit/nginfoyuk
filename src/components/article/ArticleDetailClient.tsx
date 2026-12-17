@@ -89,7 +89,41 @@ export function ArticleDetailClient({
 
   const bookmarked = hydrated && isBookmarked(article.id);
   const liked = hydrated && isLiked(article.id);
-  const displayedLikes = article.likes + (liked ? 1 : 0);
+  const [likeOverride, setLikeOverride] = useState<{ id: string; count: number } | null>(null);
+  const displayedLikes =
+    likeOverride && likeOverride.id === article.id ? likeOverride.count : article.likes;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const key = `nginfoyuk_viewed_${article.id}`;
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, "1");
+    fetch(`/api/articles/${article.id}/engagement`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "view" }),
+    }).catch(() => {});
+  }, [article.id]);
+
+  const handleToggleLike = () => {
+    const nextAction = liked ? "unlike" : "like";
+    toggleLike(article.id);
+    const optimistic = Math.max(0, displayedLikes + (liked ? -1 : 1));
+    setLikeOverride({ id: article.id, count: optimistic });
+    fetch(`/api/articles/${article.id}/engagement`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: nextAction }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as { likes?: number };
+        if (typeof json.likes === "number") {
+          setLikeOverride({ id: article.id, count: json.likes });
+        }
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     if (lightboxIdx === null) return;
@@ -208,7 +242,7 @@ export function ArticleDetailClient({
         <div className="flex items-center gap-1.5 md:hidden">
           <button
             type="button"
-            onClick={() => toggleLike(article.id)}
+            onClick={handleToggleLike}
             className={`num inline-flex min-h-[44px] items-center gap-1 rounded-ui border px-3 py-1 text-xs font-medium cursor-pointer ${
               liked ? "border-mark text-mark" : "border-rule text-ink"
             }`}
@@ -279,7 +313,7 @@ export function ArticleDetailClient({
           <div className="sticky top-[130px] flex flex-col items-stretch gap-2">
             <button
               type="button"
-              onClick={() => toggleLike(article.id)}
+              onClick={handleToggleLike}
               className={`flex min-h-[44px] w-full items-center justify-between rounded-ui border px-2.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
                 liked
                   ? "border-mark text-mark bg-paper-2"

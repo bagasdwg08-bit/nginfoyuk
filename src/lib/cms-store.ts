@@ -445,6 +445,32 @@ export function deleteArticleFromStore(id: string): boolean {
   return false;
 }
 
+export function incrementArticleEngagement(
+  articleId: string,
+  action: "view" | "like" | "unlike" | "comment"
+): { views: number; likes: number; commentCount: number } | null {
+  const store = getCmsSnapshot();
+  const article = store.articles.find((a) => a.id === articleId);
+  if (!article) return null;
+
+  if (action === "view") {
+    article.views = Math.max(0, (article.views ?? 0) + 1);
+  } else if (action === "like") {
+    article.likes = Math.max(0, (article.likes ?? 0) + 1);
+  } else if (action === "unlike") {
+    article.likes = Math.max(0, (article.likes ?? 0) - 1);
+  } else if (action === "comment") {
+    article.commentCount = Math.max(0, (article.commentCount ?? 0) + 1);
+  }
+
+  persistSnapshot(store);
+  return {
+    views: article.views,
+    likes: article.likes,
+    commentCount: article.commentCount,
+  };
+}
+
 export function upsertChannelInStore(input: ChannelDefinition): ChannelDefinition {
   const store = getCmsSnapshot();
   const slug = cleanText(input.slug, 40)
