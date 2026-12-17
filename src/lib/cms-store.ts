@@ -52,6 +52,7 @@ import {
 function createDefaultSnapshot(): CmsSnapshot {
   return {
     updatedAt: new Date().toISOString(),
+    engagementOrganicV1: true,
     siteConfig: structuredClone(DEFAULT_SITE_CONFIG),
     adConfig: structuredClone(DEFAULT_AD_CONFIG),
     mediaAssets: [],
@@ -126,9 +127,20 @@ function getRedisClient(): Redis | null {
 
 function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
   const base = createDefaultSnapshot();
+  const rawArticles = Array.isArray(parsed.articles) ? parsed.articles : base.articles;
+  const articles = parsed.engagementOrganicV1
+    ? rawArticles
+    : rawArticles.map((a) =>
+        a.views === 1250 && a.likes === 24
+          ? { ...a, views: 0, likes: 0 }
+          : a
+      );
+
   return {
     ...base,
     ...parsed,
+    engagementOrganicV1: true,
+    articles,
     siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
     adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
     mediaAssets: Array.isArray(parsed.mediaAssets)
@@ -197,8 +209,12 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
     try {
       const remote = await redis.get<Partial<CmsSnapshot>>(CMS_REDIS_KEY);
       if (remote && typeof remote === "object") {
+        const needsMigration = !remote.engagementOrganicV1;
         const normalized = normalizeSnapshot(remote);
         globalThis.__nginfoyukCmsStore = normalized;
+        if (needsMigration) {
+          await redis.set(CMS_REDIS_KEY, normalized);
+        }
         return normalized;
       }
       const seed = getCmsSnapshot();
@@ -218,8 +234,17 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
       if (result && result.statusCode === 200 && result.stream) {
         const text = await new Response(result.stream).text();
         const parsed = JSON.parse(text) as Partial<CmsSnapshot>;
+        const needsMigration = !parsed.engagementOrganicV1;
         const normalized = normalizeSnapshot(parsed);
         globalThis.__nginfoyukCmsStore = normalized;
+        if (needsMigration) {
+          await putBlob(CMS_BLOB_PATH, JSON.stringify(normalized, null, 2), {
+            access: "private",
+            allowOverwrite: true,
+            addRandomSuffix: false,
+            contentType: "application/json",
+          });
+        }
         return normalized;
       }
     } catch {
