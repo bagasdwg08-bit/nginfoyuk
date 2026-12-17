@@ -50,12 +50,26 @@ import {
   VideoItem,
 } from "@/types/news";
 
+const EVENT_CHANNEL_DEF: ChannelDefinition = {
+  slug: "event",
+  name: "Event",
+  href: "/kanal/event",
+  accentColor: "var(--color-accent)",
+  description: "Agenda acara, festival, pameran, dan kegiatan komunitas Nusantara.",
+  inPrimaryNav: true,
+  subChannels: [
+    { label: "Agenda & Festival", slug: "event", href: "/kanal/event" },
+    { label: "Indeks Event", slug: "indeks", href: "/indeks?site=event" },
+  ],
+};
+
 function createDefaultSnapshot(): CmsSnapshot {
   return {
     updatedAt: new Date().toISOString(),
     engagementOrganicV1: true,
     organicSeedV2: true,
     organicSeedV3: true,
+    eventChannelV1: true,
     siteConfig: structuredClone(DEFAULT_SITE_CONFIG),
     adConfig: structuredClone(DEFAULT_AD_CONFIG),
     mediaAssets: [],
@@ -143,13 +157,24 @@ function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
         };
       });
 
+  const rawChannels = Array.isArray(parsed.channels) ? parsed.channels : base.channels;
+  const channels = parsed.eventChannelV1
+    ? rawChannels
+    : rawChannels.some((c) => c.slug === "event")
+      ? rawChannels.map((c) =>
+          c.slug === "event" ? { ...c, inPrimaryNav: true } : c
+        )
+      : [...rawChannels, structuredClone(EVENT_CHANNEL_DEF)];
+
   return {
     ...base,
     ...parsed,
     engagementOrganicV1: true,
     organicSeedV2: true,
     organicSeedV3: true,
+    eventChannelV1: true,
     articles,
+    channels,
     siteConfig: { ...base.siteConfig, ...(parsed.siteConfig ?? {}) },
     adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
     mediaAssets: Array.isArray(parsed.mediaAssets)
@@ -218,7 +243,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
     try {
       const remote = await redis.get<Partial<CmsSnapshot>>(CMS_REDIS_KEY);
       if (remote && typeof remote === "object") {
-        const needsMigration = !remote.organicSeedV3;
+        const needsMigration = !remote.organicSeedV3 || !remote.eventChannelV1;
         const normalized = normalizeSnapshot(remote);
         globalThis.__nginfoyukCmsStore = normalized;
         if (needsMigration) {
@@ -243,7 +268,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
       if (result && result.statusCode === 200 && result.stream) {
         const text = await new Response(result.stream).text();
         const parsed = JSON.parse(text) as Partial<CmsSnapshot>;
-        const needsMigration = !parsed.organicSeedV3;
+        const needsMigration = !parsed.organicSeedV3 || !parsed.eventChannelV1;
         const normalized = normalizeSnapshot(parsed);
         globalThis.__nginfoyukCmsStore = normalized;
         if (needsMigration) {
