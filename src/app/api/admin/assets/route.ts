@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
-import { isCloudflareR2Configured } from "@/lib/cloud-storage";
+import {
+  isCloudflareKVConfigured,
+  isCloudflareR2Configured,
+} from "@/lib/cloud-storage";
 import {
   deleteAdminAsset,
   listAdminAssetMetas,
   persistCmsToCloud,
   saveAdminAssetFromBuffer,
+  saveAdminAssetToKVFromBuffer,
   saveAdminAssetToR2FromBuffer,
   syncCmsFromCloud,
 } from "@/lib/cms-store";
@@ -52,12 +56,19 @@ export async function POST(req: NextRequest) {
           clientMime: file.type,
           buffer,
         })
-      : saveAdminAssetFromBuffer({
-          name,
-          fileName: file.name,
-          clientMime: file.type,
-          buffer,
-        });
+      : isCloudflareKVConfigured()
+        ? await saveAdminAssetToKVFromBuffer({
+            name,
+            fileName: file.name,
+            clientMime: file.type,
+            buffer,
+          })
+        : saveAdminAssetFromBuffer({
+            name,
+            fileName: file.name,
+            clientMime: file.type,
+            buffer,
+          });
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }

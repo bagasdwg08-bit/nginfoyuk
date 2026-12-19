@@ -1,6 +1,10 @@
 import { get as getBlob, head as headBlob } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
-import { getBinaryFromR2 } from "@/lib/cloud-storage";
+import {
+  getBinaryFromKV,
+  getBinaryFromR2,
+  isCloudflareKVConfigured,
+} from "@/lib/cloud-storage";
 import { getAdminAssetById, syncCmsFromCloud } from "@/lib/cms-store";
 
 export async function GET(
@@ -39,6 +43,35 @@ export async function GET(
     }
     return new NextResponse(r2Res.body, {
       status: r2Res.status,
+      headers,
+    });
+  }
+
+  const kvAssetKey =
+    asset.kvKey ??
+    (asset.blobPathname && isCloudflareKVConfigured() && !process.env.BLOB_READ_WRITE_TOKEN?.trim()
+      ? asset.blobPathname
+      : undefined);
+
+  if (kvAssetKey) {
+    const kvRes = await getBinaryFromKV(kvAssetKey, rangeHeader);
+    if (!kvRes) {
+      return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
+    }
+    const headers = new Headers({
+      "Content-Type": asset.mimeType,
+      "Content-Length": String(kvRes.contentLength),
+      "Accept-Ranges": "bytes",
+      "Vary": "Range",
+      "Content-Disposition": `inline; filename="${asset.id}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    });
+    if (kvRes.contentRange) {
+      headers.set("Content-Range", kvRes.contentRange);
+    }
+    return new NextResponse(kvRes.body, {
+      status: kvRes.status,
       headers,
     });
   }

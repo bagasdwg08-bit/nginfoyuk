@@ -77,13 +77,14 @@ export interface AdminMediaAsset {
   dataBase64?: string;
   blobPathname?: string;
   r2Key?: string;
+  kvKey?: string;
   url: string;
   createdAt: string;
 }
 
 export type AdminMediaAssetMeta = Omit<
   AdminMediaAsset,
-  "dataBase64" | "blobPathname" | "r2Key"
+  "dataBase64" | "blobPathname" | "r2Key" | "kvKey"
 >;
 
 export interface CmsSnapshot {

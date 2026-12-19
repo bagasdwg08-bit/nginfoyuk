@@ -24,10 +24,12 @@ import {
 } from "@/data/widgets";
 import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
 import {
+  deleteChunkedBinaryFromKV,
   deleteFromR2,
   isCloudflareKVConfigured,
   isCloudflareR2Configured,
   putBinaryToR2,
+  putChunkedBinaryToKV,
   readJsonFromKV,
   readJsonFromR2,
   writeJsonToKV,
@@ -1095,6 +1097,75 @@ export async function saveAdminAssetToR2FromBuffer(input: {
   };
 }
 
+export async function saveAdminAssetToKVFromBuffer(input: {
+  name: string;
+  fileName?: string;
+  clientMime?: string;
+  buffer: Buffer;
+}): Promise<AdminMediaAssetMeta | { error: string }> {
+  const detected = detectMediaKindAndMime({
+    buffer: input.buffer,
+    fileName: input.fileName,
+    clientMime: input.clientMime,
+  });
+
+  if (!detected) {
+    return {
+      error:
+        "Format file tidak dikenali. Gunakan gambar (JPG, PNG, WebP, GIF) atau format video (MP4, WebM, MOV, MKV, AVI, OGV, FLV, WMV, 3GP, dll).",
+    };
+  }
+
+  const maxBytes = detected.kind === "video" ? 24 * 1024 * 1024 : 5 * 1024 * 1024;
+  if (input.buffer.length === 0 || input.buffer.length > maxBytes) {
+    return {
+      error:
+        detected.kind === "video"
+          ? "Ukuran video maksimal 24 MB pada mode Cloudflare KV."
+          : "Ukuran gambar maksimal 5 MB.",
+    };
+  }
+
+  const store = getCmsSnapshot();
+  const id = `asset-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+  const cleanName = cleanText(
+    input.name.replace(/\.[^.]+$/, ""),
+    60,
+    detected.kind === "video" ? "Video Admin" : "Aset Media Admin"
+  );
+  const safeExt = (input.fileName?.split(".").pop() ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 8);
+  const kvKey = `media/${id}${safeExt ? `.${safeExt}` : ""}`;
+
+  await putChunkedBinaryToKV(kvKey, new Uint8Array(input.buffer), detected.mimeType);
+
+  const asset: AdminMediaAsset = {
+    id,
+    kind: detected.kind,
+    name: cleanName,
+    mimeType: detected.mimeType,
+    sizeBytes: input.buffer.length,
+    kvKey,
+    url: `/api/assets/${id}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  store.mediaAssets = [asset, ...store.mediaAssets].slice(0, 60);
+  persistSnapshot(store);
+
+  return {
+    id: asset.id,
+    kind: asset.kind,
+    name: asset.name,
+    mimeType: asset.mimeType,
+    sizeBytes: asset.sizeBytes,
+    url: asset.url,
+    createdAt: asset.createdAt,
+  };
+}
+
 export function deleteAdminAsset(id: string): boolean {
   const store = getCmsSnapshot();
   const target = store.mediaAssets.find((a) => a.id === id);
@@ -1108,6 +1179,12 @@ export function deleteAdminAsset(id: string): boolean {
   }
   if (target.r2Key && isCloudflareR2Configured()) {
     deleteFromR2(target.r2Key).catch(() => {});
+  }
+  if (isCloudflareKVConfigured()) {
+    const keyToDelete = target.kvKey ?? target.blobPathname;
+    if (keyToDelete) {
+      deleteChunkedBinaryFromKV(keyToDelete).catch(() => {});
+    }
   }
   return true;
 }

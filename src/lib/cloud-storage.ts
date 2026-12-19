@@ -28,8 +28,9 @@ export interface CloudflareR2Bucket {
 
 export interface CloudflareKVNamespace {
   get(key: string, type: "json"): Promise<unknown | null>;
+  get(key: string, type: "arrayBuffer"): Promise<ArrayBuffer | null>;
   get(key: string, type?: "text"): Promise<string | null>;
-  put(key: string, value: string): Promise<void>;
+  put(key: string, value: string | ArrayBuffer | Uint8Array): Promise<void>;
   delete(key: string): Promise<void>;
 }
 
@@ -76,6 +77,144 @@ export async function writeJsonToKV(key: string, data: unknown): Promise<void> {
     throw new Error("Cloudflare KV namespace NGINFOYUK_KV is not bound.");
   }
   await kv.put(key, JSON.stringify(data));
+}
+
+const KV_CHUNK_SIZE = 4 * 1024 * 1024; // 4 MiB chunks keep Worker RAM usage low
+
+export interface KVChunkedManifest {
+  size: number;
+  chunkSize: number;
+  parts: number;
+  contentType?: string;
+}
+
+export async function putChunkedBinaryToKV(
+  baseKey: string,
+  data: Uint8Array,
+  contentType: string
+): Promise<void> {
+  const kv = getCloudflareKVNamespace();
+  if (!kv) {
+    throw new Error("Cloudflare KV namespace NGINFOYUK_KV is not bound.");
+  }
+  if (data.byteLength <= KV_CHUNK_SIZE) {
+    await kv.put(baseKey, data);
+    return;
+  }
+  const parts = Math.ceil(data.byteLength / KV_CHUNK_SIZE);
+  for (let i = 0; i < parts; i += 1) {
+    const start = i * KV_CHUNK_SIZE;
+    const end = Math.min(data.byteLength, start + KV_CHUNK_SIZE);
+    await kv.put(`${baseKey}:part:${i}`, data.slice(start, end));
+  }
+  const manifest: KVChunkedManifest = {
+    size: data.byteLength,
+    chunkSize: KV_CHUNK_SIZE,
+    parts,
+    contentType,
+  };
+  await kv.put(`${baseKey}:meta`, JSON.stringify(manifest));
+}
+
+export async function deleteChunkedBinaryFromKV(baseKey: string): Promise<void> {
+  const kv = getCloudflareKVNamespace();
+  if (!kv) return;
+  const metaRaw = await kv.get(`${baseKey}:meta`, "text");
+  if (metaRaw) {
+    try {
+      const meta = JSON.parse(metaRaw) as KVChunkedManifest;
+      for (let i = 0; i < (meta.parts ?? 0); i += 1) {
+        await kv.delete(`${baseKey}:part:${i}`);
+      }
+    } catch {
+      // Ignore malformed manifest
+    }
+    await kv.delete(`${baseKey}:meta`);
+  }
+  await kv.delete(baseKey);
+}
+
+export async function getBinaryFromKV(
+  baseKey: string,
+  rangeHeader: string | null
+): Promise<{
+  status: 200 | 206;
+  body: ReadableStream<Uint8Array>;
+  size: number;
+  contentRange?: string;
+  contentLength: number;
+} | null> {
+  const kv = getCloudflareKVNamespace();
+  if (!kv) return null;
+
+  const metaRaw = await kv.get(`${baseKey}:meta`, "text");
+  if (metaRaw) {
+    const meta = JSON.parse(metaRaw) as KVChunkedManifest;
+    if (!meta || !Number.isFinite(meta.size) || meta.size <= 0 || !meta.chunkSize) {
+      return null;
+    }
+
+    const parsed = parseByteRangeHeader(rangeHeader, meta.size);
+    const start = parsed ? parsed.start : 0;
+    const maxWindow = meta.chunkSize;
+    const end = parsed
+      ? Math.min(parsed.end, start + maxWindow - 1)
+      : Math.min(meta.size - 1, start + maxWindow - 1);
+    const length = end - start + 1;
+    const firstPart = Math.floor(start / meta.chunkSize);
+    const lastPart = Math.floor(end / meta.chunkSize);
+    const isPartial = Boolean(parsed) || end < meta.size - 1;
+
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          for (let partIdx = firstPart; partIdx <= lastPart; partIdx += 1) {
+            const buf = await kv.get(`${baseKey}:part:${partIdx}`, "arrayBuffer");
+            if (!buf) {
+              controller.error(new Error(`Missing KV chunk ${partIdx}`));
+              return;
+            }
+            const partStartByte = partIdx * meta.chunkSize;
+            const sliceStart = Math.max(0, start - partStartByte);
+            const sliceEnd = Math.min(buf.byteLength, end - partStartByte + 1);
+            controller.enqueue(new Uint8Array(buf.slice(sliceStart, sliceEnd)));
+          }
+          controller.close();
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+    });
+
+    return {
+      status: isPartial ? 206 : 200,
+      body: stream,
+      size: meta.size,
+      contentRange: isPartial ? `bytes ${start}-${end}/${meta.size}` : undefined,
+      contentLength: length,
+    };
+  }
+
+  const single = await kv.get(baseKey, "arrayBuffer");
+  if (!single) return null;
+  const total = single.byteLength;
+  const range = parseByteRangeHeader(rangeHeader, total);
+  const bytes = range
+    ? new Uint8Array(single.slice(range.start, range.end + 1))
+    : new Uint8Array(single);
+
+  return {
+    status: range ? 206 : 200,
+    body: new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    }),
+    size: total,
+    contentRange: range ? `bytes ${range.start}-${range.end}/${total}` : undefined,
+    contentLength: bytes.byteLength,
+  };
 }
 
 export function getCloudflareR2Bucket(): CloudflareR2Bucket | null {
