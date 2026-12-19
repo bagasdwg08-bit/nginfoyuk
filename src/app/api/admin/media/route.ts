@@ -9,7 +9,7 @@ import {
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
-  const s = await syncCmsFromCloud();
+  const s = await syncCmsFromCloud({ force: true });
   return NextResponse.json(
     {
       shortClips: s.shortClips,
@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = (await req.json()) as Parameters<typeof updateMediaAndCommerce>[0];
-    await syncCmsFromCloud();
+    await syncCmsFromCloud({ force: true });
     const updated = updateMediaAndCommerce(body);
     await persistCmsToCloud();
     revalidatePublicSite();

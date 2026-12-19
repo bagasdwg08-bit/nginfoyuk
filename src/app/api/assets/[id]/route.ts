@@ -1,19 +1,47 @@
 import { get as getBlob, head as headBlob } from "@vercel/blob";
 import { NextRequest, NextResponse } from "next/server";
+import { getBinaryFromR2 } from "@/lib/cloud-storage";
 import { getAdminAssetById, syncCmsFromCloud } from "@/lib/cms-store";
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  await syncCmsFromCloud();
   const { id } = await context.params;
-  const asset = getAdminAssetById(id);
+  // Check in-memory snapshot first so multi-range video seeks don't re-fetch CMS JSON
+  let asset = getAdminAssetById(id);
+  if (!asset) {
+    await syncCmsFromCloud();
+    asset = getAdminAssetById(id);
+  }
   if (!asset) {
     return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
   }
 
   const rangeHeader = req.headers.get("range");
+
+  if (asset.r2Key) {
+    const r2Res = await getBinaryFromR2(asset.r2Key, rangeHeader);
+    if (!r2Res) {
+      return NextResponse.json({ error: "Aset media tidak ditemukan." }, { status: 404 });
+    }
+    const headers = new Headers({
+      "Content-Type": asset.mimeType,
+      "Content-Length": String(r2Res.contentLength),
+      "Accept-Ranges": "bytes",
+      "Vary": "Range",
+      "Content-Disposition": `inline; filename="${asset.id}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    });
+    if (r2Res.contentRange) {
+      headers.set("Content-Range", r2Res.contentRange);
+    }
+    return new NextResponse(r2Res.body, {
+      status: r2Res.status,
+      headers,
+    });
+  }
 
   if (asset.blobPathname) {
     const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
@@ -31,6 +59,7 @@ export async function GET(
           const headers = new Headers({
             "Content-Type": asset.mimeType,
             "Accept-Ranges": "bytes",
+            "Vary": "Range",
             "Content-Disposition": `inline; filename="${asset.id}"`,
             "X-Content-Type-Options": "nosniff",
             "Cache-Control": "public, max-age=31536000, immutable",
@@ -59,6 +88,7 @@ export async function GET(
         "Content-Type": asset.mimeType,
         "Content-Length": String(blobRes.blob.size),
         "Accept-Ranges": "bytes",
+        "Vary": "Range",
         "Content-Disposition": `inline; filename="${asset.id}"`,
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "public, max-age=31536000, immutable",

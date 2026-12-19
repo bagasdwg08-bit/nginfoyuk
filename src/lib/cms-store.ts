@@ -23,6 +23,13 @@ import {
   TRAFFIC_INCIDENTS,
 } from "@/data/widgets";
 import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
+import {
+  deleteFromR2,
+  isCloudflareR2Configured,
+  putBinaryToR2,
+  readJsonFromR2,
+  writeJsonToR2,
+} from "@/lib/cloud-storage";
 import { generateOrganicMetrics } from "@/lib/organic-seed";
 import {
   AdAndBannerConfig,
@@ -95,11 +102,14 @@ function createDefaultSnapshot(): CmsSnapshot {
 
 declare global {
   var __nginfoyukCmsStore: CmsSnapshot | undefined;
+  var __nginfoyukCmsSyncedAt: number | undefined;
   var __nginfoyukRedisClient: Redis | null | undefined;
 }
 
 const CMS_REDIS_KEY = "nginfoyuk:cms:snapshot:v1";
 const CMS_BLOB_PATH = "cms/nginfoyuk-cms.json";
+const CMS_R2_KEY = "cms/nginfoyuk-cms.json";
+const CMS_SYNC_TTL_MS = 15_000;
 
 function getRedisCredentials(): { url: string; token: string } | null {
   const url =
@@ -116,14 +126,23 @@ function isBlobConfigured(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
-export function getCloudCmsProvider(): "Upstash Redis" | "Vercel Blob" | "Local File (.data)" {
+export function getCloudCmsProvider():
+  | "Upstash Redis"
+  | "Cloudflare R2"
+  | "Vercel Blob"
+  | "Local File (.data)" {
   if (getRedisCredentials() !== null) return "Upstash Redis";
+  if (isCloudflareR2Configured()) return "Cloudflare R2";
   if (isBlobConfigured()) return "Vercel Blob";
   return "Local File (.data)";
 }
 
 export function isCloudCmsConfigured(): boolean {
-  return getRedisCredentials() !== null || isBlobConfigured();
+  return (
+    getRedisCredentials() !== null ||
+    isCloudflareR2Configured() ||
+    isBlobConfigured()
+  );
 }
 
 function getRedisClient(): Redis | null {
@@ -148,22 +167,22 @@ function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
   const articles = parsed.organicSeedV3
     ? rawArticles
     : rawArticles.map((a) => {
-        const organic = generateOrganicMetrics(`${a.id}:${a.title}`);
-        return {
-          ...a,
-          views: organic.views,
-          likes: organic.likes,
-          commentCount: Math.max(a.commentCount ?? 0, organic.commentCount),
-        };
-      });
+      const organic = generateOrganicMetrics(`${a.id}:${a.title}`);
+      return {
+        ...a,
+        views: organic.views,
+        likes: organic.likes,
+        commentCount: Math.max(a.commentCount ?? 0, organic.commentCount),
+      };
+    });
 
   const rawChannels = Array.isArray(parsed.channels) ? parsed.channels : base.channels;
   const channels = parsed.eventChannelV1
     ? rawChannels
     : rawChannels.some((c) => c.slug === "event")
       ? rawChannels.map((c) =>
-          c.slug === "event" ? { ...c, inPrimaryNav: true } : c
-        )
+        c.slug === "event" ? { ...c, inPrimaryNav: true } : c
+      )
       : [...rawChannels, structuredClone(EVENT_CHANNEL_DEF)];
 
   return {
@@ -179,9 +198,9 @@ function normalizeSnapshot(parsed: Partial<CmsSnapshot>): CmsSnapshot {
     adConfig: { ...base.adConfig, ...(parsed.adConfig ?? {}) },
     mediaAssets: Array.isArray(parsed.mediaAssets)
       ? parsed.mediaAssets.map((a) => ({
-          ...a,
-          kind: a.kind ?? (a.mimeType?.startsWith("video/") ? "video" : "image"),
-        }))
+        ...a,
+        kind: a.kind ?? (a.mimeType?.startsWith("video/") ? "video" : "image"),
+      }))
       : [],
   };
 }
@@ -234,10 +253,22 @@ export function hydrateMemoryCmsSnapshot(snapshot: CmsSnapshot): void {
 }
 
 /**
- * Loads the latest CMS snapshot from Upstash Redis or Vercel Blob when configured,
- * seeding cloud storage from local/default data on first run.
+ * Loads the latest CMS snapshot from Upstash Redis, Cloudflare R2, or Vercel Blob
+ * when configured, seeding cloud storage from local/default data on first run.
+ * Uses a short in-memory TTL cache unless `force` is true to save storage reads.
  */
-export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
+export async function syncCmsFromCloud(options?: { force?: boolean }): Promise<CmsSnapshot> {
+  const force = Boolean(options?.force);
+  const now = performance.now();
+  if (
+    !force &&
+    globalThis.__nginfoyukCmsStore &&
+    typeof globalThis.__nginfoyukCmsSyncedAt === "number" &&
+    now - globalThis.__nginfoyukCmsSyncedAt < CMS_SYNC_TTL_MS
+  ) {
+    return globalThis.__nginfoyukCmsStore;
+  }
+
   const redis = getRedisClient();
   if (redis) {
     try {
@@ -246,6 +277,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
         const needsMigration = !remote.organicSeedV3 || !remote.eventChannelV1;
         const normalized = normalizeSnapshot(remote);
         globalThis.__nginfoyukCmsStore = normalized;
+        globalThis.__nginfoyukCmsSyncedAt = performance.now();
         if (needsMigration) {
           await redis.set(CMS_REDIS_KEY, normalized);
         }
@@ -253,6 +285,29 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
       }
       const seed = getCmsSnapshot();
       await redis.set(CMS_REDIS_KEY, seed);
+      globalThis.__nginfoyukCmsSyncedAt = performance.now();
+      return seed;
+    } catch {
+      return getCmsSnapshot();
+    }
+  }
+
+  if (isCloudflareR2Configured()) {
+    try {
+      const remote = await readJsonFromR2<Partial<CmsSnapshot>>(CMS_R2_KEY);
+      if (remote && typeof remote === "object") {
+        const needsMigration = !remote.organicSeedV3 || !remote.eventChannelV1;
+        const normalized = normalizeSnapshot(remote);
+        globalThis.__nginfoyukCmsStore = normalized;
+        globalThis.__nginfoyukCmsSyncedAt = performance.now();
+        if (needsMigration) {
+          await writeJsonToR2(CMS_R2_KEY, normalized);
+        }
+        return normalized;
+      }
+      const seed = getCmsSnapshot();
+      await writeJsonToR2(CMS_R2_KEY, seed);
+      globalThis.__nginfoyukCmsSyncedAt = performance.now();
       return seed;
     } catch {
       return getCmsSnapshot();
@@ -271,6 +326,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
         const needsMigration = !parsed.organicSeedV3 || !parsed.eventChannelV1;
         const normalized = normalizeSnapshot(parsed);
         globalThis.__nginfoyukCmsStore = normalized;
+        globalThis.__nginfoyukCmsSyncedAt = performance.now();
         if (needsMigration) {
           await putBlob(CMS_BLOB_PATH, JSON.stringify(normalized, null, 2), {
             access: "private",
@@ -292,6 +348,7 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
         addRandomSuffix: false,
         contentType: "application/json",
       });
+      globalThis.__nginfoyukCmsSyncedAt = performance.now();
       return seed;
     } catch {
       return getCmsSnapshot();
@@ -302,13 +359,19 @@ export async function syncCmsFromCloud(): Promise<CmsSnapshot> {
 }
 
 /**
- * Persists the current in-memory CMS snapshot to Upstash Redis or Vercel Blob when configured.
+ * Persists the current in-memory CMS snapshot to Upstash Redis, Cloudflare R2,
+ * or Vercel Blob when configured.
  */
 export async function persistCmsToCloud(): Promise<void> {
   const redis = getRedisClient();
   const store = getCmsSnapshot();
+  globalThis.__nginfoyukCmsSyncedAt = performance.now();
   if (redis) {
     await redis.set(CMS_REDIS_KEY, store);
+    return;
+  }
+  if (isCloudflareR2Configured()) {
+    await writeJsonToR2(CMS_R2_KEY, store);
     return;
   }
   if (isBlobConfigured()) {
@@ -480,13 +543,13 @@ export function upsertArticleInStore(input: Partial<Article> & { title: string }
       Array.isArray(input.pages) && input.pages.length > 0
         ? input.pages
         : existing?.pages ?? [
-            [
-              {
-                type: "paragraph",
-                text: `JAKARTA, Nginfoyuk – ${cleanText(input.excerpt, 360, title)}`,
-              },
-            ],
+          [
+            {
+              type: "paragraph",
+              text: `JAKARTA, Nginfoyuk – ${cleanText(input.excerpt, 360, title)}`,
+            },
           ],
+        ],
   };
 
   if (existingIdx >= 0) {
@@ -720,9 +783,9 @@ export function detectMediaKindAndMime(input: {
   const ext = (input.fileName?.split(".").pop() ?? "").toLowerCase();
   const safeClientMime =
     input.clientMime &&
-    input.clientMime.startsWith("video/") &&
-    !input.clientMime.includes("html") &&
-    !input.clientMime.includes("svg")
+      input.clientMime.startsWith("video/") &&
+      !input.clientMime.includes("html") &&
+      !input.clientMime.includes("svg")
       ? input.clientMime.split(";")[0].trim()
       : null;
 
@@ -930,6 +993,75 @@ export function registerBlobAssetInStore(input: {
   };
 }
 
+export async function saveAdminAssetToR2FromBuffer(input: {
+  name: string;
+  fileName?: string;
+  clientMime?: string;
+  buffer: Buffer;
+}): Promise<AdminMediaAssetMeta | { error: string }> {
+  const detected = detectMediaKindAndMime({
+    buffer: input.buffer,
+    fileName: input.fileName,
+    clientMime: input.clientMime,
+  });
+
+  if (!detected) {
+    return {
+      error:
+        "Format file tidak dikenali. Gunakan gambar (JPG, PNG, WebP, GIF) atau format video (MP4, WebM, MOV, MKV, AVI, OGV, FLV, WMV, 3GP, dll).",
+    };
+  }
+
+  const maxBytes = detected.kind === "video" ? 95 * 1024 * 1024 : 5 * 1024 * 1024;
+  if (input.buffer.length === 0 || input.buffer.length > maxBytes) {
+    return {
+      error:
+        detected.kind === "video"
+          ? "Ukuran video maksimal 95 MB."
+          : "Ukuran gambar maksimal 5 MB.",
+    };
+  }
+
+  const store = getCmsSnapshot();
+  const id = `asset-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`;
+  const cleanName = cleanText(
+    input.name.replace(/\.[^.]+$/, ""),
+    60,
+    detected.kind === "video" ? "Video Admin" : "Aset Media Admin"
+  );
+  const safeExt = (input.fileName?.split(".").pop() ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 8);
+  const r2Key = `media/${id}${safeExt ? `.${safeExt}` : ""}`;
+
+  await putBinaryToR2(r2Key, new Uint8Array(input.buffer), detected.mimeType);
+
+  const asset: AdminMediaAsset = {
+    id,
+    kind: detected.kind,
+    name: cleanName,
+    mimeType: detected.mimeType,
+    sizeBytes: input.buffer.length,
+    r2Key,
+    url: `/api/assets/${id}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  store.mediaAssets = [asset, ...store.mediaAssets].slice(0, 60);
+  persistSnapshot(store);
+
+  return {
+    id: asset.id,
+    kind: asset.kind,
+    name: asset.name,
+    mimeType: asset.mimeType,
+    sizeBytes: asset.sizeBytes,
+    url: asset.url,
+    createdAt: asset.createdAt,
+  };
+}
+
 export function deleteAdminAsset(id: string): boolean {
   const store = getCmsSnapshot();
   const target = store.mediaAssets.find((a) => a.id === id);
@@ -940,6 +1072,9 @@ export function deleteAdminAsset(id: string): boolean {
 
   if (target.blobPathname && isBlobConfigured()) {
     delBlob(target.blobPathname).catch(() => {});
+  }
+  if (target.r2Key && isCloudflareR2Configured()) {
+    deleteFromR2(target.r2Key).catch(() => {});
   }
   return true;
 }

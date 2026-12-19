@@ -12,7 +12,7 @@ import {
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
-  const s = await syncCmsFromCloud();
+  const s = await syncCmsFromCloud({ force: true });
   return NextResponse.json(
     {
       siteConfig: s.siteConfig,
@@ -33,7 +33,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = (await req.json()) as Parameters<typeof updateSiteAndAdConfig>[0];
-    await syncCmsFromCloud();
+    await syncCmsFromCloud({ force: true });
     const updated = updateSiteAndAdConfig(body);
     await persistCmsToCloud();
     revalidatePublicSite();

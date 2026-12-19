@@ -1,52 +1,70 @@
 # Nginfoyuk
 
-Portal berita demo bernuansa editorial Indonesia, dibangun dengan Next.js 16 (App Router), React 19, dan Tailwind CSS 4. Konten berita, foto, komentar awal, dan widget berada di `src/data`; halaman mengambil datanya lewat `src/lib/news-service.ts`.
+Portal berita editorial Indonesia berbasis **Next.js 16** (App Router), **React 19**, dan **Tailwind CSS 4**, lengkap dengan panel **Admin CMS (`/admin`)**, pemantauan **Insight Berita (`/admin/insights`)**, unggah media gambar/video, dan dukungan multi-cloud hosting (**Cloudflare Workers** & **Vercel**).
 
-## Menjalankan lokal
+## Menjalankan Lokal
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Buka [http://localhost:3000](http://localhost:3000).
+Buka [http://localhost:3000](http://localhost:3000). Panel admin tersedia di `/admin` (membutuhkan `ADMIN_USERNAME`, `ADMIN_PASSWORD`, dan `ADMIN_SESSION_SECRET` minimal 24 karakter di `.env.local`).
 
-Perintah lain:
+Perintah penting:
 
 ```bash
-npm run lint
-npm run build
-npm start
+npm run lint        # ESLint
+npm run build       # Build produksi Next.js (Vercel / Node.js)
+npm run build:cf    # Build bundle Cloudflare Workers (.open-next/)
+npm run preview:cf  # Preview lokal di runtime Cloudflare Workers
+npm run deploy:cf   # Deploy ke Cloudflare Workers
 ```
 
-## Keamanan
+## Arsitektur Penyimpanan CMS Multi-Cloud
 
-- Security header diterapkan lewat `next.config.ts`: CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, dan HSTS di produksi Vercel.
-- `poweredByHeader: false` untuk menyembunyikan versi framework.
-- Input API divalidasi dan dibatasi (ID artikel, panjang komentar, ukuran payload, whitelist sticker).
-- Endpoint komentar memiliki rate limit 5 request/menit per IP (memakai `x-real-ip` dari Vercel) dan respons `Cache-Control: no-store`.
-- Tidak ada `dangerouslySetInnerHTML`, evaluasi kode dinamis, atau akses filesystem dari request pengguna.
-- Dependensi produksi bersih dari kerentanan yang dilaporkan `npm audit`.
-- CI menjalankan audit, lint, dan build; Dependabot memeriksa pembaruan npm serta GitHub Actions setiap minggu.
+Prioritas penyimpanan otomatis di `src/lib/cms-store.ts` dan `src/lib/comments-store.ts`:
 
-Catatan: komentar disimpan di memori proses. Pada deployment serverless Vercel, komentar baru bersifat sementara dan tidak persisten. Untuk produksi nyata, ganti `src/lib/comments-store.ts` dengan database.
+1. **Upstash Redis** (`UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`) — direkomendasikan bila ingin **Vercel dan Cloudflare berbagi data CMS yang sama** secara real-time.
+2. **Cloudflare R2** (binding `NGINFOYUK_BUCKET`) — gratis **10 GB** dan **zero egress fee** untuk JSON CMS, komentar, gambar, dan streaming video `.mp4`/`.mov` dengan HTTP `206 Partial Content`.
+3. **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) — penyimpanan bawaan saat berjalan di Vercel.
+4. **File Lokal (`.data/`)** — fallback otomatis untuk `next dev` / VPS / Docker.
+
+Status penyimpanan aktif dapat dipantau di `/admin/settings` dan endpoint `/api/health`.
+
+## Deploy ke Cloudflare Workers (Gratis)
+
+1. Login ke akun Cloudflare:
+   ```bash
+   npx wrangler login
+   ```
+2. *(Opsional, disarankan)* Buat bucket R2 gratis untuk CMS & video:
+   ```bash
+   npx wrangler r2 bucket create nginfoyuk-storage
+   ```
+   Lalu hapus komentar blok `"r2_buckets"` di `wrangler.jsonc`.
+3. Deploy aplikasi:
+   ```bash
+   npm run deploy:cf
+   ```
+4. Tambahkan secrets admin (dan opsional Upstash Redis) di Cloudflare:
+   ```bash
+   npx wrangler secret put ADMIN_USERNAME
+   npx wrangler secret put ADMIN_PASSWORD
+   npx wrangler secret put ADMIN_SESSION_SECRET
+   ```
+   Atur juga `NEXT_PUBLIC_SITE_URL` ke domain Cloudflare Workers / custom domain Anda untuk `sitemap.xml` dan `robots.txt`.
+
+## Optimasi Kuota & Keamanan
+
+- Security headers lintas platform (`CSP`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `COOP`, `Permissions-Policy`, dan `HSTS` saat HTTPS aktif).
+- `images: { unoptimized: true }` agar tidak membebani kuota optimasi gambar berbayar.
+- `src/app/robots.ts` memblokir crawler dari `/admin/` dan `/api/`.
+- Rate limiting mendukung header `cf-connecting-ip` (Cloudflare) maupun `x-real-ip` (Vercel).
+- Endpoint `/api/articles/[id]/engagement` memfilter bot dan **tidak** memicu `revalidatePath("/", "layout")` pada setiap *view*/*like*, serta sinkronisasi cloud memakai cache memori 15 detik (`{ force: true }` pada mutasi admin).
+- Endpoint `/api/assets/[id]` memeriksa cache metadata memori terlebih dahulu dan mengembalikan `206 Partial Content` + `Vary: Range` + `Cache-Control: immutable`.
+- Endpoint `/api/health` untuk pemantauan uptime (tanpa membocorkan secret).
 
 ## Deploy ke Vercel
 
-Project ini terhubung ke Vercel lewat integrasi GitHub. Setiap push ke branch `main` akan memicu deployment produksi otomatis. Tidak ada environment variable wajib.
-
-Untuk deploy manual dari CLI:
-
-```bash
-npx vercel --prod
-```
-
-## Struktur singkat
-
-```text
-src/app          halaman App Router dan route API
-src/components   komponen layout, beranda, artikel, dan widget
-src/data         data editorial statis
-src/lib          service data, komentar, rate limit
-public/images    aset gambar editorial
-```
+Proyek ini tetap kompatibel penuh dengan Vercel melalui integrasi GitHub (`main`). Saat kuota Vercel Hobby di-reset, situs akan kembali melayani traffic secara otomatis dengan optimasi kuota di atas.

@@ -13,7 +13,7 @@ import { ChannelDefinition, TopicSummary } from "@/types/news";
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
-  const { channels, trendingTags, topics } = await syncCmsFromCloud();
+  const { channels, trendingTags, topics } = await syncCmsFromCloud({ force: true });
   return NextResponse.json(
     { channels, trendingTags, topics },
     { headers: { "Cache-Control": "no-store" } }
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
     };
 
     if (body.channel) {
-      await syncCmsFromCloud();
+      await syncCmsFromCloud({ force: true });
       const saved = upsertChannelInStore(body.channel);
       await persistCmsToCloud();
       revalidatePublicSite();
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.trendingTags || body.topics) {
-      await syncCmsFromCloud();
+      await syncCmsFromCloud({ force: true });
       const updated = updateTrendingAndTopics({
         trendingTags: body.trendingTags,
         topics: body.topics,
@@ -66,7 +66,7 @@ export async function DELETE(req: NextRequest) {
   if (!slug || !/^[a-z0-9-]{1,40}$/.test(slug)) {
     return NextResponse.json({ error: "Slug kanal tidak valid." }, { status: 400 });
   }
-  await syncCmsFromCloud();
+  await syncCmsFromCloud({ force: true });
   const removed = deleteChannelFromStore(slug);
   if (!removed) {
     return NextResponse.json({ error: "Kanal tidak ditemukan." }, { status: 404 });

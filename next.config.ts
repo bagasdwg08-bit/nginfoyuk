@@ -1,24 +1,29 @@
 import type { NextConfig } from "next";
 
-const isVercelProd = process.env.VERCEL === "1";
+const isHttpsProd =
+  process.env.VERCEL === "1" ||
+  process.env.CF_PAGES === "1" ||
+  process.env.CLOUDFLARE_WORKERS === "1" ||
+  process.env.FORCE_HTTPS_HEADERS === "1";
 
 const cspDirectives = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "media-src 'self' blob:",
+  "img-src 'self' data: blob: https://*.r2.dev",
+  "media-src 'self' blob: https://*.r2.dev",
   "font-src 'self'",
   "connect-src 'self' https://*.blob.vercel-storage.com https://vercel.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  ...(isVercelProd ? ["upgrade-insecure-requests"] : []),
+  ...(isHttpsProd ? ["upgrade-insecure-requests"] : []),
 ].join("; ");
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  images: { unoptimized: true },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -43,7 +48,7 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
           },
-          ...(isVercelProd
+          ...(isHttpsProd
             ? [
                 {
                   key: "Strict-Transport-Security",

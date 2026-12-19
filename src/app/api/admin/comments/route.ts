@@ -11,7 +11,7 @@ import {
 export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
-  await syncCommentsFromCloud();
+  await syncCommentsFromCloud({ force: true });
   return NextResponse.json(
     { comments: getAllComments() },
     { headers: { "Cache-Control": "no-store" } }
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     if (!commentId || reply.length < 2) {
       return NextResponse.json({ error: "Balasan minimal 2 karakter." }, { status: 400 });
     }
-    await syncCommentsFromCloud();
+    await syncCommentsFromCloud({ force: true });
     const updated = addModeratorReply(commentId, reply);
     if (!updated) {
       return NextResponse.json({ error: "Komentar tidak ditemukan." }, { status: 404 });
@@ -48,7 +48,7 @@ export async function DELETE(req: NextRequest) {
   if (!id || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) {
     return NextResponse.json({ error: "ID komentar tidak valid." }, { status: 400 });
   }
-  await syncCommentsFromCloud();
+  await syncCommentsFromCloud({ force: true });
   const ok = deleteCommentById(id);
   if (!ok) {
     return NextResponse.json({ error: "Komentar tidak ditemukan." }, { status: 404 });

@@ -18,6 +18,10 @@ export function AdminSettingsClient() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [cloudStorage, setCloudStorage] = useState<{
+    configured: boolean;
+    provider: string;
+  } | null>(null);
   const [notice, setNotice] = useState<{ type: "success" | "error"; text: string } | null>(
     null
   );
@@ -29,11 +33,13 @@ export function AdminSettingsClient() {
         return (await res.json()) as {
           siteConfig: SiteIdentityConfig;
           adConfig: AdAndBannerConfig;
+          cloudStorage?: { configured: boolean; provider: string };
         };
       })
       .then((json) => {
         setSiteConfig(json.siteConfig);
         setAdConfig(json.adConfig);
+        if (json.cloudStorage) setCloudStorage(json.cloudStorage);
       })
       .catch((err: Error) => setNotice({ type: "error", text: err.message }))
       .finally(() => setLoading(false));
@@ -127,6 +133,27 @@ export function AdminSettingsClient() {
       </div>
 
       <AdminNotice notice={notice} onDismiss={() => setNotice(null)} />
+
+      {cloudStorage && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-ui border border-rule bg-paper-2 px-4 py-3 text-xs">
+          <div className="flex items-center gap-2">
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${
+                cloudStorage.configured ? "bg-success" : "bg-warning"
+              }`}
+              aria-hidden="true"
+            />
+            <span className="font-bold text-ink">
+              Penyimpanan CMS Aktif: {cloudStorage.provider}
+            </span>
+          </div>
+          <span className="text-muted">
+            {cloudStorage.configured
+              ? "Perubahan berita, komentar, dan media tersimpan permanen di cloud."
+              : "Mode lokal — hubungkan Upstash Redis, Cloudflare R2, atau Vercel Blob untuk produksi."}
+          </span>
+        </div>
+      )}
 
       <section className="rounded-ui border border-rule bg-paper p-5 space-y-4">
         <h2 className="border-b border-rule pb-2 text-sm font-bold text-ink">

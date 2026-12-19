@@ -76,11 +76,15 @@ export interface AdminMediaAsset {
   sizeBytes: number;
   dataBase64?: string;
   blobPathname?: string;
+  r2Key?: string;
   url: string;
   createdAt: string;
 }
 
-export type AdminMediaAssetMeta = Omit<AdminMediaAsset, "dataBase64" | "blobPathname">;
+export type AdminMediaAssetMeta = Omit<
+  AdminMediaAsset,
+  "dataBase64" | "blobPathname" | "r2Key"
+>;
 
 export interface CmsSnapshot {
   updatedAt: string;

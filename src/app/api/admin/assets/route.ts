@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApi, revalidatePublicSite } from "@/lib/admin-guard";
+import { isCloudflareR2Configured } from "@/lib/cloud-storage";
 import {
   deleteAdminAsset,
   listAdminAssetMetas,
   persistCmsToCloud,
   saveAdminAssetFromBuffer,
+  saveAdminAssetToR2FromBuffer,
   syncCmsFromCloud,
 } from "@/lib/cms-store";
 
@@ -12,7 +14,7 @@ export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
 
-  await syncCmsFromCloud();
+  await syncCmsFromCloud({ force: true });
   return NextResponse.json(
     { assets: listAdminAssetMetas() },
     { headers: { "Cache-Control": "no-store" } }
@@ -42,13 +44,20 @@ export async function POST(req: NextRequest) {
         ? customName.trim()
         : file.name || "Aset Media";
 
-    await syncCmsFromCloud();
-    const result = saveAdminAssetFromBuffer({
-      name,
-      fileName: file.name,
-      clientMime: file.type,
-      buffer,
-    });
+    await syncCmsFromCloud({ force: true });
+    const result = isCloudflareR2Configured()
+      ? await saveAdminAssetToR2FromBuffer({
+          name,
+          fileName: file.name,
+          clientMime: file.type,
+          buffer,
+        })
+      : saveAdminAssetFromBuffer({
+          name,
+          fileName: file.name,
+          clientMime: file.type,
+          buffer,
+        });
     if ("error" in result) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
@@ -73,7 +82,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "ID aset tidak valid." }, { status: 400 });
   }
 
-  await syncCmsFromCloud();
+  await syncCmsFromCloud({ force: true });
   const removed = deleteAdminAsset(id);
   if (!removed) {
     return NextResponse.json({ error: "Aset tidak ditemukan." }, { status: 404 });

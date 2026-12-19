@@ -47,12 +47,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }));
 
-  const articleEntries: MetadataRoute.Sitemap = cms.articles.map((article) => ({
-    url: `${baseUrl}${article.url}`,
-    lastModified: new Date(article.publishedAt),
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
+  const articleEntries: MetadataRoute.Sitemap = cms.articles.map((article) => {
+    const parsedDate = new Date(article.publishedAt);
+    return {
+      url: `${baseUrl}${article.url}`,
+      ...(Number.isNaN(parsedDate.getTime()) ? {} : { lastModified: parsedDate }),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    };
+  });
 
   return [
     ...staticEntries,

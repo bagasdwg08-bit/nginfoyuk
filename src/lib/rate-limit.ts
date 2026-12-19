@@ -7,9 +7,12 @@ const buckets = new Map<string, RateLimitBucket>();
 const MAX_BUCKETS = 2_000;
 
 export function getClientIp(req: Request): string {
-  // Vercel sets x-real-ip to the connecting client. Prefer it over the
-  // client-supplied x-forwarded-for header so the rate limit cannot be
-  // bypassed by spoofing the first forwarded address.
+  // Cloudflare sets cf-connecting-ip to the connecting client; Vercel sets x-real-ip.
+  // Prefer platform-verified headers over client-supplied x-forwarded-for so rate limits
+  // cannot be bypassed by spoofing the first forwarded address.
+  const cfIp = req.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
   const realIp = req.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp;
 

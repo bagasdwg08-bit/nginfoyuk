@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePublicSite } from "@/lib/admin-guard";
 import {
+  getCmsSnapshot,
   incrementArticleEngagement,
   persistCmsToCloud,
   syncCmsFromCloud,
@@ -9,6 +9,8 @@ import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const VALID_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 const ALLOWED_ACTIONS = new Set(["view", "like", "unlike"]);
+const BOT_UA_PATTERN =
+  /bot|crawl|spider|slurp|mediapartners|facebookexternalhit|twitterbot|whatsapp|telegrambot|discordbot|linkedinbot|headless|lighthouse|pingdom|uptimerobot/i;
 
 export async function POST(
   req: NextRequest,
@@ -37,14 +39,28 @@ export async function POST(
       return NextResponse.json({ error: "Aksi tidak valid." }, { status: 400 });
     }
 
-    await syncCmsFromCloud();
+    const ua = req.headers.get("user-agent") ?? "";
+    if (action === "view" && BOT_UA_PATTERN.test(ua)) {
+      await syncCmsFromCloud();
+      const art = getCmsSnapshot().articles.find((a) => a.id === id);
+      if (!art) {
+        return NextResponse.json({ error: "Artikel tidak ditemukan." }, { status: 404 });
+      }
+      return NextResponse.json(
+        { views: art.views, likes: art.likes, commentCount: art.commentCount, skipped: "bot" },
+        { status: 200, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    await syncCmsFromCloud({ force: true });
     const updated = incrementArticleEngagement(id, action as "view" | "like" | "unlike");
     if (!updated) {
       return NextResponse.json({ error: "Artikel tidak ditemukan." }, { status: 404 });
     }
 
+    // Intentionally skip full-site revalidatePath("/", "layout") on every view/like
+    // to avoid exhausting serverless/ISR quotas on high traffic.
     await persistCmsToCloud();
-    revalidatePublicSite();
     return NextResponse.json(updated, {
       status: 200,
       headers: { "Cache-Control": "no-store" },

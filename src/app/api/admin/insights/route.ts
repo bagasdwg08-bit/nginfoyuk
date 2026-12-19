@@ -16,7 +16,10 @@ export async function GET() {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
 
-  const [snap] = await Promise.all([syncCmsFromCloud(), syncCommentsFromCloud()]);
+  const [snap] = await Promise.all([
+    syncCmsFromCloud({ force: true }),
+    syncCommentsFromCloud({ force: true }),
+  ]);
   if (ensureOrganicCommentsForArticles(snap.articles)) {
     await persistCommentsToCloud();
   }
@@ -83,7 +86,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as { action?: unknown };
     if (body.action === "reset-organic") {
-      await syncCmsFromCloud();
+      await syncCmsFromCloud({ force: true });
       resetAllArticleEngagement();
       await persistCmsToCloud();
       revalidatePublicSite();

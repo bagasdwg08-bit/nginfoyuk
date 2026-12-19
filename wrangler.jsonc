@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nginfoyuk",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "nginfoyuk"
+    }
+  ],
+  "vars": {
+    "CLOUDFLARE_WORKERS": "1",
+    "FORCE_HTTPS_HEADERS": "1"
+  },
+  "observability": {
+    "enabled": true
+  }
+  // Aktifkan Cloudflare R2 (10 GB gratis, zero egress fee) untuk CMS, komentar & video:
+  // 1) Jalankan: npx wrangler r2 bucket create nginfoyuk-storage
+  // 2) Hapus komentar blok di bawah ini lalu deploy ulang:
+  // "r2_buckets": [
+  //   {
+  //     "binding": "NGINFOYUK_BUCKET",
+  //     "bucket_name": "nginfoyuk-storage"
+  //   }
+  // ]
+}

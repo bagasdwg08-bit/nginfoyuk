@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePublicSite } from "@/lib/admin-guard";
 import {
   getCmsSnapshot,
   incrementArticleEngagement,
@@ -104,11 +103,10 @@ export async function POST(
       sticker,
     });
     await persistCommentsToCloud();
-    await syncCmsFromCloud();
+    await syncCmsFromCloud({ force: true });
     const updatedCounts = incrementArticleEngagement(id, "comment");
     if (updatedCounts) {
       await persistCmsToCloud();
-      revalidatePublicSite();
     }
     return NextResponse.json({ comment: created }, { status: 201 });
   } catch {

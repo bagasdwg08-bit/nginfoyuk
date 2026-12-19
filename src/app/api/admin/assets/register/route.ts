@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await syncCmsFromCloud();
+    await syncCmsFromCloud({ force: true });
     const result = registerBlobAssetInStore({
       name: typeof body.name === "string" ? body.name : "Aset Media",
       mimeType: typeof body.mimeType === "string" ? body.mimeType : "video/mp4",

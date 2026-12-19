@@ -4,15 +4,23 @@ import path from "node:path";
 import { get as getBlob, put as putBlob } from "@vercel/blob";
 import { Redis } from "@upstash/redis";
 import { INITIAL_COMMENTS } from "@/data/media";
+import {
+  isCloudflareR2Configured,
+  readJsonFromR2,
+  writeJsonToR2,
+} from "@/lib/cloud-storage";
 import { buildOrganicCommentsForArticle } from "@/lib/organic-seed";
 import { Article, ArticleComment } from "@/types/news";
 
 declare global {
   var __nginfoyukComments: ArticleComment[] | undefined;
+  var __nginfoyukCommentsSyncedAt: number | undefined;
 }
 
 const COMMENTS_REDIS_KEY = "nginfoyuk:comments:v1";
 const COMMENTS_BLOB_PATH = "cms/nginfoyuk-comments.json";
+const COMMENTS_R2_KEY = "cms/nginfoyuk-comments.json";
+const COMMENTS_SYNC_TTL_MS = 15_000;
 
 function getCommentsRedis(): Redis | null {
   const url =
@@ -70,17 +78,49 @@ function getStore(): ArticleComment[] {
   return globalThis.__nginfoyukComments;
 }
 
-export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
+export async function syncCommentsFromCloud(options?: {
+  force?: boolean;
+}): Promise<ArticleComment[]> {
+  const force = Boolean(options?.force);
+  const now = performance.now();
+  if (
+    !force &&
+    globalThis.__nginfoyukComments &&
+    typeof globalThis.__nginfoyukCommentsSyncedAt === "number" &&
+    now - globalThis.__nginfoyukCommentsSyncedAt < COMMENTS_SYNC_TTL_MS
+  ) {
+    return globalThis.__nginfoyukComments;
+  }
+
   const redis = getCommentsRedis();
   if (redis) {
     try {
       const remote = await redis.get<ArticleComment[]>(COMMENTS_REDIS_KEY);
       if (Array.isArray(remote)) {
         globalThis.__nginfoyukComments = remote;
+        globalThis.__nginfoyukCommentsSyncedAt = performance.now();
         return remote;
       }
       const seed = getStore();
       await redis.set(COMMENTS_REDIS_KEY, seed);
+      globalThis.__nginfoyukCommentsSyncedAt = performance.now();
+      return seed;
+    } catch {
+      return getStore();
+    }
+  }
+
+  if (isCloudflareR2Configured()) {
+    try {
+      const remote = await readJsonFromR2<ArticleComment[]>(COMMENTS_R2_KEY);
+      if (Array.isArray(remote)) {
+        globalThis.__nginfoyukComments = remote;
+        globalThis.__nginfoyukCommentsSyncedAt = performance.now();
+        return remote;
+      }
+      const seed = getStore();
+      await writeJsonToR2(COMMENTS_R2_KEY, seed);
+      globalThis.__nginfoyukCommentsSyncedAt = performance.now();
       return seed;
     } catch {
       return getStore();
@@ -98,6 +138,7 @@ export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
         const parsed = JSON.parse(text);
         if (Array.isArray(parsed)) {
           globalThis.__nginfoyukComments = parsed as ArticleComment[];
+          globalThis.__nginfoyukCommentsSyncedAt = performance.now();
           return globalThis.__nginfoyukComments;
         }
       }
@@ -112,6 +153,7 @@ export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
         addRandomSuffix: false,
         contentType: "application/json",
       });
+      globalThis.__nginfoyukCommentsSyncedAt = performance.now();
       return seed;
     } catch {
       return getStore();
@@ -123,9 +165,14 @@ export async function syncCommentsFromCloud(): Promise<ArticleComment[]> {
 
 export async function persistCommentsToCloud(): Promise<void> {
   const list = getStore();
+  globalThis.__nginfoyukCommentsSyncedAt = performance.now();
   const redis = getCommentsRedis();
   if (redis) {
     await redis.set(COMMENTS_REDIS_KEY, list);
+    return;
+  }
+  if (isCloudflareR2Configured()) {
+    await writeJsonToR2(COMMENTS_R2_KEY, list);
     return;
   }
   if (isCommentsBlobConfigured()) {
