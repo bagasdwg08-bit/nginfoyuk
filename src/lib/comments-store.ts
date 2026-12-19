@@ -5,8 +5,11 @@ import { get as getBlob, put as putBlob } from "@vercel/blob";
 import { Redis } from "@upstash/redis";
 import { INITIAL_COMMENTS } from "@/data/media";
 import {
+  isCloudflareKVConfigured,
   isCloudflareR2Configured,
+  readJsonFromKV,
   readJsonFromR2,
+  writeJsonToKV,
   writeJsonToR2,
 } from "@/lib/cloud-storage";
 import { buildOrganicCommentsForArticle } from "@/lib/organic-seed";
@@ -20,6 +23,7 @@ declare global {
 const COMMENTS_REDIS_KEY = "nginfoyuk:comments:v1";
 const COMMENTS_BLOB_PATH = "cms/nginfoyuk-comments.json";
 const COMMENTS_R2_KEY = "cms/nginfoyuk-comments.json";
+const COMMENTS_KV_KEY = "nginfoyuk:comments:v1";
 const COMMENTS_SYNC_TTL_MS = 15_000;
 
 function getCommentsRedis(): Redis | null {
@@ -127,6 +131,23 @@ export async function syncCommentsFromCloud(options?: {
     }
   }
 
+  if (isCloudflareKVConfigured()) {
+    try {
+      const remote = await readJsonFromKV<ArticleComment[]>(COMMENTS_KV_KEY);
+      if (Array.isArray(remote)) {
+        globalThis.__nginfoyukComments = remote;
+        globalThis.__nginfoyukCommentsSyncedAt = performance.now();
+        return remote;
+      }
+      const seed = getStore();
+      await writeJsonToKV(COMMENTS_KV_KEY, seed);
+      globalThis.__nginfoyukCommentsSyncedAt = performance.now();
+      return seed;
+    } catch {
+      return getStore();
+    }
+  }
+
   if (isCommentsBlobConfigured()) {
     try {
       const result = await getBlob(COMMENTS_BLOB_PATH, {
@@ -173,6 +194,10 @@ export async function persistCommentsToCloud(): Promise<void> {
   }
   if (isCloudflareR2Configured()) {
     await writeJsonToR2(COMMENTS_R2_KEY, list);
+    return;
+  }
+  if (isCloudflareKVConfigured()) {
+    await writeJsonToKV(COMMENTS_KV_KEY, list);
     return;
   }
   if (isCommentsBlobConfigured()) {

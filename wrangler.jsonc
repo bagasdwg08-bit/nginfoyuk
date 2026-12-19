@@ -14,16 +14,27 @@
       "service": "nginfoyuk"
     }
   ],
+  "kv_namespaces": [
+    {
+      "binding": "NGINFOYUK_KV",
+      "id": "cd64977958d6433f8b77a61c59eeb059"
+    }
+  ],
   "vars": {
     "CLOUDFLARE_WORKERS": "1",
-    "FORCE_HTTPS_HEADERS": "1"
+    "FORCE_HTTPS_HEADERS": "1",
+    "NEXT_PUBLIC_SITE_URL": "https://nginfoyuk.bagasdwg08.workers.dev"
   },
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   }
-  // Aktifkan Cloudflare R2 (10 GB gratis, zero egress fee) untuk CMS, komentar & video:
-  // 1) Jalankan: npx wrangler r2 bucket create nginfoyuk-storage
-  // 2) Hapus komentar blok di bawah ini lalu deploy ulang:
+  // Opsional: aktifkan R2 (10 GB gratis, zero egress fee) untuk unggahan video besar (> 25 MB):
+  // 1) Aktifkan R2 di Cloudflare Dashboard -> R2 Object Storage
+  // 2) Jalankan: npx wrangler r2 bucket create nginfoyuk-storage
+  // 3) Hapus komentar blok di bawah ini lalu jalankan: npm run deploy:cf
   // "r2_buckets": [
   //   {
   //     "binding": "NGINFOYUK_BUCKET",

@@ -26,14 +26,57 @@ export interface CloudflareR2Bucket {
   delete(key: string): Promise<void>;
 }
 
+export interface CloudflareKVNamespace {
+  get(key: string, type: "json"): Promise<unknown | null>;
+  get(key: string, type?: "text"): Promise<string | null>;
+  put(key: string, value: string): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
 interface CloudflareContextShape {
   env?: {
     NGINFOYUK_BUCKET?: CloudflareR2Bucket;
+    NGINFOYUK_KV?: CloudflareKVNamespace;
     [key: string]: unknown;
   };
 }
 
 const CLOUDFLARE_CONTEXT_SYMBOL = Symbol.for("__cloudflare-context__");
+
+export function getCloudflareKVNamespace(): CloudflareKVNamespace | null {
+  try {
+    const ctx = (globalThis as Record<symbol, unknown>)[
+      CLOUDFLARE_CONTEXT_SYMBOL
+    ] as CloudflareContextShape | undefined;
+    const kv = ctx?.env?.NGINFOYUK_KV;
+    if (kv && typeof kv.get === "function" && typeof kv.put === "function") {
+      return kv;
+    }
+  } catch {
+    // Not running on Cloudflare Workers
+  }
+  return null;
+}
+
+export function isCloudflareKVConfigured(): boolean {
+  return getCloudflareKVNamespace() !== null;
+}
+
+export async function readJsonFromKV<T>(key: string): Promise<T | null> {
+  const kv = getCloudflareKVNamespace();
+  if (!kv) return null;
+  const raw = await kv.get(key, "text");
+  if (!raw) return null;
+  return JSON.parse(raw) as T;
+}
+
+export async function writeJsonToKV(key: string, data: unknown): Promise<void> {
+  const kv = getCloudflareKVNamespace();
+  if (!kv) {
+    throw new Error("Cloudflare KV namespace NGINFOYUK_KV is not bound.");
+  }
+  await kv.put(key, JSON.stringify(data));
+}
 
 export function getCloudflareR2Bucket(): CloudflareR2Bucket | null {
   try {

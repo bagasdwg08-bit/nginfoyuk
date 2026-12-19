@@ -25,9 +25,12 @@ import {
 import { DEFAULT_AD_CONFIG, DEFAULT_SITE_CONFIG } from "@/lib/cms-defaults";
 import {
   deleteFromR2,
+  isCloudflareKVConfigured,
   isCloudflareR2Configured,
   putBinaryToR2,
+  readJsonFromKV,
   readJsonFromR2,
+  writeJsonToKV,
   writeJsonToR2,
 } from "@/lib/cloud-storage";
 import { generateOrganicMetrics } from "@/lib/organic-seed";
@@ -109,6 +112,7 @@ declare global {
 const CMS_REDIS_KEY = "nginfoyuk:cms:snapshot:v1";
 const CMS_BLOB_PATH = "cms/nginfoyuk-cms.json";
 const CMS_R2_KEY = "cms/nginfoyuk-cms.json";
+const CMS_KV_KEY = "nginfoyuk:cms:snapshot:v1";
 const CMS_SYNC_TTL_MS = 15_000;
 
 function getRedisCredentials(): { url: string; token: string } | null {
@@ -129,10 +133,12 @@ function isBlobConfigured(): boolean {
 export function getCloudCmsProvider():
   | "Upstash Redis"
   | "Cloudflare R2"
+  | "Cloudflare KV"
   | "Vercel Blob"
   | "Local File (.data)" {
   if (getRedisCredentials() !== null) return "Upstash Redis";
   if (isCloudflareR2Configured()) return "Cloudflare R2";
+  if (isCloudflareKVConfigured()) return "Cloudflare KV";
   if (isBlobConfigured()) return "Vercel Blob";
   return "Local File (.data)";
 }
@@ -141,6 +147,7 @@ export function isCloudCmsConfigured(): boolean {
   return (
     getRedisCredentials() !== null ||
     isCloudflareR2Configured() ||
+    isCloudflareKVConfigured() ||
     isBlobConfigured()
   );
 }
@@ -314,6 +321,28 @@ export async function syncCmsFromCloud(options?: { force?: boolean }): Promise<C
     }
   }
 
+  if (isCloudflareKVConfigured()) {
+    try {
+      const remote = await readJsonFromKV<Partial<CmsSnapshot>>(CMS_KV_KEY);
+      if (remote && typeof remote === "object") {
+        const needsMigration = !remote.organicSeedV3 || !remote.eventChannelV1;
+        const normalized = normalizeSnapshot(remote);
+        globalThis.__nginfoyukCmsStore = normalized;
+        globalThis.__nginfoyukCmsSyncedAt = performance.now();
+        if (needsMigration) {
+          await writeJsonToKV(CMS_KV_KEY, normalized);
+        }
+        return normalized;
+      }
+      const seed = getCmsSnapshot();
+      await writeJsonToKV(CMS_KV_KEY, seed);
+      globalThis.__nginfoyukCmsSyncedAt = performance.now();
+      return seed;
+    } catch {
+      return getCmsSnapshot();
+    }
+  }
+
   if (isBlobConfigured()) {
     try {
       const result = await getBlob(CMS_BLOB_PATH, {
@@ -372,6 +401,10 @@ export async function persistCmsToCloud(): Promise<void> {
   }
   if (isCloudflareR2Configured()) {
     await writeJsonToR2(CMS_R2_KEY, store);
+    return;
+  }
+  if (isCloudflareKVConfigured()) {
+    await writeJsonToKV(CMS_KV_KEY, store);
     return;
   }
   if (isBlobConfigured()) {
