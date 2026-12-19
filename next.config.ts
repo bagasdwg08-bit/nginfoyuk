@@ -24,8 +24,6 @@ const cspDirectives = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: { unoptimized: true },
-  cacheComponents: true,
-  partialPrefetching: true,
   turbopack: {
     rules: {
       "*.css": {

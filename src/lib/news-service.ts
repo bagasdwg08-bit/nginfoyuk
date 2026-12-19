@@ -1,4 +1,3 @@
-import { cacheTag } from "next/cache";
 import {
   getCmsSnapshot,
   hydrateMemoryCmsSnapshot,
@@ -10,14 +9,8 @@ import { Article, ChannelDefinition } from "@/types/news";
 
 export { matchesChannel, slugifyTag };
 
-async function loadCachedCmsRaw(): Promise<CmsSnapshot> {
-  "use cache";
-  cacheTag("cms");
-  return syncCmsFromCloud();
-}
-
 export async function getCachedCms(): Promise<CmsSnapshot> {
-  const snapshot = await loadCachedCmsRaw();
+  const snapshot = await syncCmsFromCloud();
   hydrateMemoryCmsSnapshot(snapshot);
   return snapshot;
 }

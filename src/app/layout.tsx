@@ -7,6 +7,8 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { RouteTransitionLoader } from "@/components/layout/RouteTransitionLoader";
 import { getCachedCms } from "@/lib/news-service";
 
+export const dynamic = "force-dynamic";
+
 const radioCanada = Radio_Canada({
   subsets: ["latin"],
   weight: ["400", "500", "700"],
