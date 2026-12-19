@@ -26,18 +26,6 @@ export function HeaderAndNav() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  let activeChannelSlug: string | null = null;
-  if (pathname.startsWith("/kanal/")) {
-    activeChannelSlug = pathname.split("/")[2] ?? null;
-  } else if (pathname.startsWith("/video")) {
-    activeChannelSlug = "video";
-  } else if (pathname.startsWith("/galeri")) {
-    activeChannelSlug = "galeri";
-  }
-  const activeChannel = activeChannelSlug
-    ? channels.find((c) => c.slug === activeChannelSlug) ?? null
-    : null;
-
   return (
     <div className="sticky top-0 z-40 w-full">
       <Header
@@ -57,7 +45,7 @@ export function HeaderAndNav() {
                 (ch.slug !== "video" && pathname.startsWith(`/kanal/${ch.slug}`));
 
               return (
-                <li key={ch.slug} className="group relative shrink-0">
+                <li key={ch.slug} className="relative shrink-0">
                   <Link
                     href={ch.href}
                     className={`inline-flex h-[40px] items-center gap-1.5 px-2.5 whitespace-nowrap transition-colors hover:text-accent-2 ${
@@ -71,20 +59,6 @@ export function HeaderAndNav() {
                       </span>
                     ) : null}
                   </Link>
-
-                  {ch.subChannels.length > 0 ? (
-                    <div className="invisible absolute left-0 top-[40px] z-50 min-w-[180px] rounded-b-card border border-t-0 border-masthead-rule bg-masthead-2 py-1.5 opacity-0 transition-opacity motion-reduce:transition-none group-hover:visible group-hover:opacity-100 hidden lg:block">
-                      {ch.subChannels.map((sub) => (
-                        <Link
-                          key={`${ch.slug}-${sub.label}`}
-                          href={sub.href}
-                          className="block px-3.5 py-1.5 text-xs font-medium text-masthead-ink hover:bg-masthead hover:text-accent-2"
-                        >
-                          {sub.label}
-                        </Link>
-                      ))}
-                    </div>
-                  ) : null}
                 </li>
               );
             })}
@@ -135,40 +109,6 @@ export function HeaderAndNav() {
           </div>
         </div>
       </nav>
-
-      {activeChannel ? (
-        <div
-          className="w-full bg-masthead-2 text-masthead-ink"
-          style={{ borderBottom: `3px solid ${activeChannel.accentColor}` }}
-        >
-          <div className="warta-container flex h-[38px] items-center gap-4 overflow-x-auto no-scrollbar text-xs">
-            <Link
-              href={activeChannel.href}
-              className="shrink-0 font-bold text-masthead-ink whitespace-nowrap hover:text-accent-2"
-            >
-              {activeChannel.name}
-            </Link>
-            <span className="h-3.5 w-px bg-masthead-rule shrink-0" aria-hidden="true" />
-            <div className="flex items-center gap-3 shrink-0">
-              {activeChannel.subChannels.map((sub) => (
-                <Link
-                  key={sub.label}
-                  href={sub.href}
-                  className="text-masthead-ink hover:text-accent-2 whitespace-nowrap"
-                >
-                  {sub.label}
-                </Link>
-              ))}
-              <Link
-                href={`/indeks?site=${activeChannel.slug}`}
-                className="text-masthead-muted hover:text-masthead-ink whitespace-nowrap"
-              >
-                Indeks {activeChannel.name}
-              </Link>
-            </div>
-          </div>
-        </div>
-      ) : null}
 
       {mobileMenuOpen ? (
         <div className="border-b border-masthead-rule bg-masthead-2 p-4 text-masthead-ink lg:hidden">
